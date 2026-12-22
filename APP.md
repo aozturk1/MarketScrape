@@ -4,8 +4,11 @@
 1. `python -m pip install --user -r requirements.txt`
 2. Install Tailscale on this PC and your phone, same account.
 3. In an **administrator** PowerShell in this folder: `.\install_app.ps1`
-4. On this PC open http://localhost:8787. On the phone open `http://<this PC's name>:8787` (the Tailscale app
-   shows the name), then Share -> **Add to Home Screen**.
+4. Turn on HTTPS once: `tailscale serve --bg 8787` (approve "Serve" in the Tailscale admin page it links to).
+5. On this PC open http://localhost:8787. On the phone (Tailscale app connected, same account) open
+   **https://<pc-name>.<tailnet>.ts.net**, then Share -> **Add to Home Screen**.
+   Traffic is encrypted by Tailscale either way; the HTTPS address just gives the browser a real certificate,
+   so it stops warning when forms are sent.
 
 ## Use
 - **Home**: Run now, last/next run, schedule and alert switches, newest finds.
