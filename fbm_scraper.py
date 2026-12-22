@@ -36,6 +36,18 @@ DB_PATH = ROOT / "seen.db"
 OUT_DIR = ROOT / "output"
 THUMB_DIR = OUT_DIR / "thumbs"         # one saved photo per kept listing
 
+# Optional progress callback (stage, done, total) set by the app; the CLI leaves it None.
+PROGRESS = None
+
+
+def report(stage: str, done: int, total: int) -> None:
+    if PROGRESS is None:
+        return
+    try:
+        PROGRESS(stage, done, total)
+    except Exception:
+        pass                                 # progress display must never break a run
+
 # ---------------------------------------------------------------- parsing ----
 
 PRICE_RE = re.compile(r"^(?:US)?\$\s?([\d,]+)$|^Free$", re.I)
@@ -411,6 +423,7 @@ def scrape_searches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int],
             if stale[name] >= 3 or off_topic[name] >= 2 or i >= max_scrolls[name]:
                 finish(name)
         print("  scrolling: " + ", ".join(f"{k} {v}" for k, v in counts.items()), end="\r")
+        report("searching", len(out), len(pages))
     print()
     return out
 
@@ -520,6 +533,7 @@ def fill_details(ctx, con, listings: list[Listing], tabs: int = 4):
     for start in range(0, len(todo), len(pages)):
         batch = list(zip(pages, todo[start:start + len(pages)]))
         print(f"  reading listings {start + len(batch)}/{len(todo)}", end="\r")
+        report("reading posts", start + len(batch), len(todo))
         for page, l in batch:                # start every load, then collect
             try:
                 page.goto(l.url, wait_until="commit")
@@ -906,6 +920,7 @@ def search_all(ctx, cfg: dict, searches: list[dict], con, verbose: bool = False)
         for j, url in urls.items():
             print(f"[{j}] {url}")
     words = {j: [k.lower() for k in filters[s["name"]].get("include_any", [])] for j, (s, _) in jobs.items()}
+    report("searching", 0, len(urls))
     found = scrape_in_batches(ctx, urls, scrolls, cfg.get("max_tabs", 10), words, cfg.get("batch_pause", 15))
     # Each logged-out page caps at ~73 cards and FB shuffles which matches land under the cap,
     # so a second pass (fresh visitor, after a gap) catches the few a single pass misses.
@@ -940,6 +955,132 @@ def search_all(ctx, cfg: dict, searches: list[dict], con, verbose: bool = False)
             cards[s["name"]].setdefault(c["id"], c)
     cards = {name: list(by_id.values()) for name, by_id in cards.items()}
     return cards, found, filters
+
+
+@dataclass
+class RunOutcome:
+    results: list[Listing]          # matches this run + still-listed matches from earlier runs, deduped
+    new: list[Listing]              # first seen this run and listed within new_days
+    pages: int                      # search pages loaded (model x phrasing x city)
+    pages_cut_short: int            # pages Facebook limited (< THIN_PAGE cards after redo)
+    seconds: dict[str, float]       # {"searching", "reading", "photos"}
+
+
+def run_pipeline(cfg: dict, searches: list[dict], *, show: bool = False, new_only: bool = False,
+                 show_rejects: bool = False, verbose: bool = False) -> RunOutcome:
+    """One logged-out run of `searches`: search, filter, read posts, save. No files, no alerts."""
+    from playwright.sync_api import sync_playwright
+
+    OUT_DIR.mkdir(exist_ok=True)
+    con = db()
+    kept: dict[str, Listing] = {}
+    older: dict[str, Listing] = {}
+    keep_days = cfg.get("keep_days", 14)
+
+    with sync_playwright() as p:
+        ctx = open_browser(p, headless=not show)
+        ctx.clear_cookies()
+        ctx.route("**/*", block_heavy)
+        for pg in ctx.pages:
+            pg.close()
+
+        t0 = time.monotonic()
+        cards, found, filters = search_all(ctx, cfg, searches, con, verbose)
+
+        per_search, need_miles = [], []
+        for s in searches:
+            name, flt = s["name"], filters[s["name"]]
+            pre = {**flt, "require_mileage": False, "require_size": False}
+            reasons = Counter()
+            passed = []
+            for c in cards[name]:
+                lst = parse_card(c["id"], f"https://www.facebook.com/marketplace/item/{c['id']}/",
+                                 c["text"], c["img"])
+                lst.search = name
+                why = check(lst, pre)
+                if why:
+                    reasons[why] += 1
+                    if show_rejects:
+                        print(f"  - {why:20} {lst.raw[:90]}")
+                else:
+                    passed.append(lst)
+            earlier = [] if new_only else load_earlier(con, name, pre, keep_days, {l.id for l in passed})
+            if s.get("fetch_mileage", cfg.get("fetch_mileage", False)):
+                need_miles += passed + earlier
+            per_search.append((s, passed, earlier, reasons))
+
+        t1 = time.monotonic()
+        fill_details(ctx, con, need_miles)
+        t2 = time.monotonic()
+
+        for s, passed, earlier, reasons in per_search:
+            name, flt = s["name"], filters[s["name"]]
+            earlier = [l for l in earlier if check(l, flt) is None]
+            still = []
+            for l in passed:
+                why = check(l, flt)
+                if why:
+                    reasons[why] += 1
+                else:
+                    still.append(l)
+            top = ", ".join(f"{n} {why}" for why, n in reasons.most_common(3))
+            print(f"{name}: {len(cards[name])} scraped, {len(still)} kept"
+                  + (f", +{len(earlier)} earlier" if earlier else "") + (f" (dropped: {top})" if top else ""))
+            for l in still:
+                kept.setdefault(l.id, l)
+            for l in earlier:
+                older.setdefault(l.id, l)
+
+        save_thumbs(ctx, list(kept.values()) + list(older.values()))
+        t3 = time.monotonic()
+        ctx.close()
+
+    results = list(kept.values())
+    mark_seen(con, results)
+    new_days = cfg.get("new_days", 7)
+    for l in results:
+        if l.is_new and l.listed_days is not None and l.listed_days > new_days:
+            l.is_new = False
+    save_listings(con, results)
+    if new_only:
+        results = [l for l in results if l.is_new]
+    else:
+        results += [l for lid, l in older.items() if lid not in kept]
+    results = dedupe(results)
+    results.sort(key=lambda l: (not l.is_new, l.price if l.price is not None else 10**9))
+    return RunOutcome(results=results, new=[l for l in results if l.is_new], pages=len(found),
+                      pages_cut_short=sum(len(c) < THIN_PAGE for c in found.values()),
+                      seconds={"searching": t1 - t0, "reading": t2 - t1, "photos": t3 - t2})
+
+
+def saved_results(con, cfg: dict, searches: list[dict]) -> list[Listing]:
+    """What `searches` currently match, built from the database only (no Facebook)."""
+    today = datetime.now().date()
+    keep_days, new_days = cfg.get("keep_days", 14), cfg.get("new_days", 7)
+    recent = (datetime.now() - timedelta(days=1)).isoformat(timespec="seconds")
+    out = []
+    for s in searches:
+        flt = merge_filters(cfg.get("filters", {}), s.get("filters", {}))
+        loose = {**flt, "require_mileage": False, "require_size": False, "max_age_days": 10**6}
+        for l in load_earlier(con, s["name"], loose, keep_days, set()):
+            row = con.execute("SELECT listed_at, description, mileage, first_seen FROM seen WHERE id=?",
+                              (l.id,)).fetchone()
+            listed_at, desc, miles, first_seen = row if row else (None, "", None, None)
+            if listed_at and listed_at != NO_DATE:
+                l.listed_days = (today - datetime.fromisoformat(listed_at).date()).days
+            l.description = desc or ""
+            if l.mileage is None and miles not in (None, NO_MILEAGE):
+                l.mileage = miles
+            if l.mileage is None:
+                l.mileage = mileage_from_description(l.description)
+            if check(l, flt) is not None:
+                continue
+            l.is_new = bool(first_seen and first_seen >= recent
+                            and l.listed_days is not None and l.listed_days <= new_days)
+            out.append(l)
+    out = dedupe(out)
+    out.sort(key=lambda l: (not l.is_new, l.price if l.price is not None else 10**9))
+    return out
 
 
 def main():
@@ -988,88 +1129,10 @@ def main():
         if not searches:
             sys.exit(f"No group {args.group!r} in config")
 
-    OUT_DIR.mkdir(exist_ok=True)
-    con = db()
-    kept: dict[str, Listing] = {}
-    older: dict[str, Listing] = {}          # matched on an earlier run, didn't load this time
-    keep_days = cfg.get("keep_days", 14)
-
-    with sync_playwright() as p:
-        ctx = open_browser(p, headless=not args.show)
-        # we run logged out; FB tracks heavy logged-out use by cookie and then stops
-        # loading results past the first ~14, so start every run as a fresh visitor
-        ctx.clear_cookies()
-        ctx.route("**/*", block_heavy)
-        for pg in ctx.pages:                 # start clean; every search gets its own tab
-            pg.close()
-
-        t0 = time.monotonic()
-        cards, found, filters = search_all(ctx, cfg, searches, con, args.verbose)
-
-        per_search, need_miles = [], []
-        for s in searches:
-            name, flt = s["name"], filters[s["name"]]
-            # first pass can't require mileage yet: most of it comes from opening the post
-            pre = {**flt, "require_mileage": False, "require_size": False}
-            reasons = Counter()
-            passed = []
-            for c in cards[name]:
-                lst = parse_card(c["id"], f"https://www.facebook.com/marketplace/item/{c['id']}/",
-                                 c["text"], c["img"])
-                lst.search = name
-                why = check(lst, pre)
-                if why:
-                    reasons[why] += 1
-                    if args.show_rejects:
-                        print(f"  - {why:20} {lst.raw[:90]}")
-                else:
-                    passed.append(lst)
-            earlier = [] if args.new_only else load_earlier(
-                con, name, pre, keep_days, {l.id for l in passed})
-            if s.get("fetch_mileage", cfg.get("fetch_mileage", False)):
-                need_miles += passed + earlier
-            per_search.append((s, passed, earlier, reasons))
-
-        t1 = time.monotonic()
-        fill_details(ctx, con, need_miles)   # all searches at once, several tabs in parallel
-        t2 = time.monotonic()
-
-        for s, passed, earlier, reasons in per_search:
-            name, flt = s["name"], filters[s["name"]]
-            # re-apply mileage filters now that miles are known
-            earlier = [l for l in earlier if check(l, flt) is None]
-            still = []
-            for l in passed:
-                why = check(l, flt)
-                if why:
-                    reasons[why] += 1
-                else:
-                    still.append(l)
-            top = ", ".join(f"{n} {why}" for why, n in reasons.most_common(3))
-            print(f"{name}: {len(cards[name])} scraped, {len(still)} kept"
-                  + (f", +{len(earlier)} earlier" if earlier else "") + (f" (dropped: {top})" if top else ""))
-            for l in still:
-                kept.setdefault(l.id, l)
-            for l in earlier:
-                older.setdefault(l.id, l)
-
-        save_thumbs(ctx, list(kept.values()) + list(older.values()))
-        t3 = time.monotonic()
-        ctx.close()
-
-    results = list(kept.values())
-    mark_seen(con, results)
-    new_days = cfg.get("new_days", 7)
-    for l in results:                        # an old post we just found isn't "new"
-        if l.is_new and l.listed_days is not None and l.listed_days > new_days:
-            l.is_new = False
-    save_listings(con, results)
-    if args.new_only:
-        results = [l for l in results if l.is_new]
-    else:
-        results += [l for lid, l in older.items() if lid not in kept]
-    results = dedupe(results)
-    results.sort(key=lambda l: (not l.is_new, l.price if l.price is not None else 10**9))
+    outcome = run_pipeline(cfg, searches, show=args.show, new_only=args.new_only,
+                           show_rejects=args.show_rejects, verbose=args.verbose)
+    results = outcome.results
+    t = outcome.seconds
 
     # one page for everything; its group buttons (Toyota daily / 4-door / 2-door) filter it
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
@@ -1078,9 +1141,9 @@ def main():
     run_groups = {s.get("group", "") for s in searches}
     page = "latest" if run_groups <= set(cfg.get("default_groups", [])) else         re.sub(r"[^a-z0-9]+", "-", "-".join(sorted(run_groups)).lower()).strip("-")
     write_html(OUT_DIR / f"{page}.html", results, {s["name"]: s.get("group", "") for s in cfg["search"]})
-    new = [l for l in results if l.is_new]
+    new = outcome.new
     print(f"{len(results)} listings ({len(new)} new) -> output/{page}.html  "
-          f"[time: searching {t1 - t0:.0f}s, reading posts {t2 - t1:.0f}s, photos {t3 - t2:.0f}s]")
+          f"[time: searching {t['searching']:.0f}s, reading posts {t['reading']:.0f}s, photos {t['photos']:.0f}s]")
     for l in sorted(new, key=lambda l: (l.search, l.price or 0)):
         miles = f"{l.mileage:,}mi" if l.mileage is not None else "?mi"
         extra = "; ".join(f for f in l.flags if f.startswith("posted"))
