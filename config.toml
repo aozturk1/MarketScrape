@@ -1,0 +1,335 @@
+# Marketplace city pages to search, each one covering roughly its metro area.
+# FB ignores a radius in the URL, so wider coverage = more cities. Every search runs once per
+# city and duplicates are merged. (Slugs like "flagstaff" or "yuma" aren't recognised by FB;
+# for those, browse Marketplace there and copy the number after /marketplace/ in the URL.)
+locations = [
+  "phoenix",            # Phoenix metro: Mesa, Chandler, Scottsdale, Glendale, Surprise...
+  "tucson",             # Tucson, Marana, Vail, Nogales
+  "107818412580173",    # Flagstaff (+ Cottonwood, Sedona)
+  "103148576392251",    # Prescott (+ Prescott Valley)
+  "109509592401089",    # Yuma (+ Somerton)
+  "1439029283091162",   # Lake Havasu City
+  "105765189456236",    # Sierra Vista
+  "107964532558835",    # Kingman (+ Bullhead City)
+]
+
+# How many times to scroll each search page (about 20-30 new cards per scroll).
+max_scrolls = 15
+
+# Keep showing listings matched on earlier runs for this many days (they may have sold).
+keep_days = 14
+
+# Search pages open at once (more = faster, but busier-looking to FB).
+max_tabs = 64                  # all search pages in one go: tested 40 pages in 40 s, none cut short
+                               # (3 batches with cool-downs took ~125 s)
+
+# Seconds to wait between batches of tabs; without it every other batch came back limited.
+batch_pause = 30
+# 1 pass finds ~83-100% of posts per run (FB shuffles which matches fit under its ~73-card page
+# cap); a missed post almost always shows up on the next run. 2 passes ~= 100% in one run, ~2x time.
+passes = 1
+pass_gap = 60
+
+# Groups a plain "python fbm_scraper.py" runs; use --group to run others ("toyota daily", 2-door).
+default_groups = ["4-door"]
+
+# Global filters, applied to every search. A search's own [search.filters] overrides these.
+[filters]
+require_mileage = true       # drop posts whose mileage can't be found anywhere
+max_age_days = 84             # skip posts listed more than 12 weeks ago
+min_price = 1500               # drops the "$1" / "$123" placeholder listings
+exclude_sold_pending = true
+allowed_states = ["AZ"]        # drops the "ships to you" / out-of-state junk
+# no general word filters: cars are filtered only by price, miles and make/model
+exclude_any = []
+
+# ------------------------------------------------------------------ searches --
+# group = the button that shows this search on the results page.
+# exclude_any adds to the general [filters] list above.
+# category = "vehicles" uses the vehicles feed; omit it for a normal keyword search.
+# url_params go straight onto the FB URL (rough pre-filter); [search.filters] is the real filter.
+# require_mileage (in [filters]) drops posts whose mileage isn't on the card, title, post or description
+# (we don't use FB's own mileage filter: it silently drops posts that only state miles in the text).
+
+# ---- 1. Toyota daily drivers: $10k-$20k, 120k miles
+# ---- notifications for new posts (phone via the free ntfy app + Windows pop-ups)
+# Phone: install "ntfy" (iPhone/Android), tap +, subscribe to the topic below.
+# Keep the topic private: anyone who knows it can read these alerts.
+[notify]
+enabled = true
+phone = true
+windows = true
+ntfy_topic = ""
+max_per_run = 5          # more new listings than this in one run -> one summary alert
+
+[[search]]
+name = "camry"
+group = "Toyota daily"
+query = "toyota camry"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 20000 }
+  [search.filters]
+  max_price = 20000
+  max_mileage = 79000
+  include_any = ["camry"]
+
+[[search]]
+name = "corolla"
+group = "Toyota daily"
+query = "toyota corolla"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 20000 }
+  [search.filters]
+  max_price = 20000
+  max_mileage = 79000
+  include_any = ["corolla"]
+  exclude_any = ["gr corolla", "corolla cross"]
+
+[[search]]
+name = "corolla-cross"
+group = "Toyota daily"
+query = "toyota corolla cross"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 20000 }
+  [search.filters]
+  max_price = 20000
+  max_mileage = 79000
+  include_any = ["corolla cross"]
+
+[[search]]
+name = "rav4"
+group = "Toyota daily"
+query = "toyota rav4"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 20000 }
+  [search.filters]
+  max_price = 20000
+  max_mileage = 79000
+  include_any = ["rav4", "rav 4"]
+
+[[search]]
+name = "tacoma"
+group = "Toyota daily"
+query = "toyota tacoma"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 20000 }
+  [search.filters]
+  max_price = 20000
+  max_mileage = 79000
+  include_any = ["tacoma"]
+
+# ---- 2. 4-door one-car solutions: $10k-$50k, 60k miles
+[[search]]
+name = "gr-corolla"
+group = "4-door"
+query = "toyota gr corolla"
+queries = ["toyota gr corolla", "gr corolla", "corolla gr"]   # FB misses some posts per wording
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 5000, maxPrice = 45000 }
+  [search.filters]
+  min_price = 5000
+  max_price = 45000
+  max_mileage = 79000
+  include_any = ["gr corolla"]
+
+[[search]]
+name = "civic-type-r"
+group = "4-door"
+query = "honda civic type r"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 5000, maxPrice = 45000 }
+  [search.filters]
+  min_price = 5000
+  max_price = 45000
+  max_mileage = 79000
+  min_year = 2023              # FL5 generation only (the FK8 ended in 2021)
+  include_any = ["type r", "type-r", "typer", "fl5"]
+
+[[search]]
+name = "integra-type-s"
+group = "4-door"
+query = "acura integra type s"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 5000, maxPrice = 45000 }
+  [search.filters]
+  min_price = 5000
+  max_price = 45000
+  max_mileage = 79000
+  min_year = 2023              # current Integra (Type S from 2024)
+  include_any = ["integra type s", "integra type-s", "integra types"]
+
+# ---- 3. 2-door coupes: under $50k, 60k miles
+[[search]]
+name = "bmw-m2"
+group = "2-door"
+query = "bmw m2"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 45000 }
+  [search.filters]
+  max_price = 45000
+  max_mileage = 79000
+  min_year = 2014
+  include_any = ["m2"]
+  exclude_any = ["m240", "m235"]
+
+[[search]]
+name = "bmw-m4"
+group = "2-door"
+query = "bmw m4"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 45000 }
+  [search.filters]
+  max_price = 45000
+  max_mileage = 79000
+  min_year = 2014
+  include_any = ["m4"]
+  exclude_any = ["m440"]
+
+[[search]]
+name = "gr-supra"
+group = "2-door"
+query = "toyota supra"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 45000 }
+  [search.filters]
+  max_price = 45000
+  max_mileage = 79000
+  min_year = 2020
+  include_any = ["supra"]
+
+[[search]]
+name = "nissan-z"
+group = "2-door"
+query = "nissan z"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 45000 }
+  [search.filters]
+  max_price = 45000
+  max_mileage = 79000
+  min_year = 2021
+  include_any = ["nissan z"]
+  exclude_any = ["350z", "370z"]
+
+[[search]]
+name = "corvette-gs"
+group = "2-door"
+query = "corvette grand sport"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 45000 }
+  [search.filters]
+  max_price = 45000
+  max_mileage = 79000
+  include_any = ["grand sport"]
+
+# ---- Overland: roomy, sleepable, off-roadable. Run with: python fbm_scraper.py --group overland
+[[search]]
+name = "4runner"
+group = "Overland"
+query = "toyota 4runner"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["4runner", "4 runner", "4-runner"]
+
+[[search]]
+name = "lexus-gx"
+group = "Overland"
+query = "lexus gx"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["gx 470", "gx470", "gx 460", "gx460", "lexus gx"]
+
+[[search]]
+name = "land-cruiser"
+group = "Overland"
+query = "toyota land cruiser"
+queries = ["toyota land cruiser", "lexus lx"]
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["land cruiser", "landcruiser", "lx 470", "lx470", "lx 570", "lx570"]
+
+[[search]]
+name = "sequoia"
+group = "Overland"
+query = "toyota sequoia"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["sequoia"]
+
+[[search]]
+name = "xterra"
+group = "Overland"
+query = "nissan xterra"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["xterra"]
+
+[[search]]
+name = "fj-cruiser"
+group = "Overland"
+query = "toyota fj cruiser"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["fj cruiser", "fjcruiser"]
+
+[[search]]
+name = "pathfinder"
+group = "Overland"
+query = "nissan pathfinder"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  min_year = 2005
+  max_year = 2012
+  include_any = ["pathfinder"]
+
+[[search]]
+name = "element"
+group = "Overland"
+query = "honda element"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 1500, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 149000
+  include_any = ["element"]

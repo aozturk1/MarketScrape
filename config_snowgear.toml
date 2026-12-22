@@ -1,0 +1,53 @@
+# One-time search: men's snowboard outerwear (jacket + pants), <= $100 each.
+#   python fbm_scraper.py --config config_snowgear.toml
+# Phoenix metro only (pickup range); allowed_cities below drops anything farther.
+locations = ["phoenix"]
+max_scrolls = 25
+keep_days = 14
+max_tabs = 64
+batch_pause = 30
+passes = 1
+pass_gap = 60
+
+[filters]
+min_price = 5
+max_price = 100
+max_age_days = 84
+exclude_sold_pending = true
+allowed_states = ["AZ"]
+# men's M or L only; a post that never states a size (title or description) is dropped
+allowed_sizes = ["M", "L"]
+allowed_cities = [
+  "Phoenix", "Gilbert", "Chandler", "Mesa", "Tempe", "Scottsdale", "Paradise Valley",
+  "Queen Creek", "San Tan Valley", "Cave Creek", "Fountain Hills", "Ahwatukee",
+  # a little west
+  "Glendale", "Peoria", "Tolleson", "Avondale", "Goodyear", "Litchfield Park",
+  "Surprise", "Sun City", "Sun City West", "El Mirage", "Laveen",
+]
+exclude_any = [
+  "women", "woman", "ladies", "lady", "girls", "girl's", "boys", "boy's", "kids", "kid's", "youth",
+  "toddler", "junior", "juniors", "child",
+  "boots", "bindings", "goggles", "helmet", "gloves", "mittens",
+]
+
+[[search]]
+name = "snow-jacket"
+group = "Snow gear"
+query = "snowboard jacket"
+queries = ["snowboard jacket", "ski jacket", "snow jacket", "gore-tex jacket"]
+fetch_mileage = true      # opens each post to read the description (sizes)
+url_params = { minPrice = 5, maxPrice = 100 }
+  [search.filters]
+  include_any = ["jacket", "coat", "shell", "parka", "anorak"]
+  allowed_sizes = ["L"]     # 5'11": Large jacket for room over layers
+
+[[search]]
+name = "snow-pants"
+group = "Snow gear"
+query = "snowboard pants"
+queries = ["snowboard pants", "ski pants", "snow pants", "snow bibs"]
+fetch_mileage = true      # opens each post to read the description (sizes)
+url_params = { minPrice = 5, maxPrice = 100 }
+  [search.filters]
+  include_any = ["pants", "pant", "bibs", "bib", "snowpants", "trousers"]
+  allowed_sizes = ["M"]     # 30-32 waist = Medium
