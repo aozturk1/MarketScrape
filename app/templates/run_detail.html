@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<h1>Run {{ run.id }}</h1>
+<section class="card">
+  <p>Started {{ run.started }} &middot; finished {{ run.finished or '-' }}</p>
+  <p>Trigger: {{ run.trigger }} &middot; groups: {{ run.groups|join(', ') }}</p>
+  <p>Status: <b>{{ run.status }}</b> &middot; {{ run.pages }} pages &middot; {{ run.cut_short }} cut short &middot; {{ run.new }} new</p>
+  {% if run.seconds %}<p>Time: searching {{ '%.0f'|format(run.seconds.searching or 0) }}s, reading posts {{ '%.0f'|format(run.seconds.reading or 0) }}s</p>{% endif %}
+  {% if run.error %}<pre class="error">{{ run.error }}</pre>{% endif %}
+</section>
+{% endblock %}

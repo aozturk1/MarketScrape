@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block content %}
+<h1>{{ 'Edit ' ~ s.name if s.id else 'New search' }}</h1>
+{% if errors %}<ul class="errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<form method="post" action="/searches/{{ s.id if s.id else 'new' }}" class="form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Name <input name="name" value="{{ s.name }}"></label>
+  <label>Group <input name="group" value="{{ s.group }}" list="groups"></label>
+  <datalist id="groups">{% for g in groups %}<option value="{{ g }}">{% endfor %}</datalist>
+  <label>Search wordings (one per line) <textarea name="phrasings" rows="3">{{ s.phrasings|join('\n') }}</textarea></label>
+  <label>Must include (model words, comma separated) <input name="include" value="{{ s.include|join(', ') }}"></label>
+  <label>Exclude words <input name="exclude" value="{{ s.exclude|join(', ') }}"></label>
+  <div class="row">
+    <label>Min price <input name="min_price" inputmode="numeric" value="{{ s.min_price if s.min_price is not none }}"></label>
+    <label>Max price <input name="max_price" inputmode="numeric" value="{{ s.max_price if s.max_price is not none }}"></label>
+  </div>
+  <label>Max miles <input name="max_mileage" inputmode="numeric" value="{{ s.max_mileage if s.max_mileage is not none }}"></label>
+  <div class="row">
+    <label>Year from <input name="min_year" inputmode="numeric" value="{{ s.min_year if s.min_year is not none }}"></label>
+    <label>Year to <input name="max_year" inputmode="numeric" value="{{ s.max_year if s.max_year is not none }}"></label>
+  </div>
+  <fieldset><legend>Sources</legend>
+    <label><input type="checkbox" name="sources" value="facebook" {{ 'checked' if 'facebook' in s.sources }}> Facebook Marketplace</label>
+  </fieldset>
+  <button class="big">Save</button>
+</form>
+{% if s.id %}
+<form method="post" action="/searches/{{ s.id }}/delete" onsubmit="return confirm('Delete this search?')">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Delete search</button></form>
+{% endif %}
+{% endblock %}

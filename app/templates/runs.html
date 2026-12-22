@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<h1>Run history</h1>
+{% for r in runs %}
+  <a class="item" href="/runs/{{ r.id }}"><b>{{ r.started[:16].replace('T', ' ') }}</b> {{ r.trigger }} &middot;
+    <span class="{{ 'warn' if r.status in ('limited', 'failed') }}">{{ r.status }}</span>
+    <small>{{ r.pages }} pages, {{ r.cut_short }} cut short, {{ r.new }} new</small></a>
+{% else %}<p class="muted">No runs yet.</p>{% endfor %}
+{% endblock %}

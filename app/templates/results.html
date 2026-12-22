@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block content %}
+<h1>Results</h1>
+<div class="chips">{% for g in groups %}<a class="chip {{ 'on' if g == group }}" href="/results?group={{ g|urlencode }}&sort={{ sort }}">{{ g }}</a>{% endfor %}</div>
+<div class="chips">{% for k, label in [('new','Newest'),('price','Price'),('miles','Miles'),('year','Year')] %}
+  <a class="chip {{ 'on' if sort == k }}" href="/results?group={{ group|urlencode }}&sort={{ k }}">{{ label }}</a>{% endfor %}</div>
+<p class="muted">{{ items|length }} listings</p>
+<div class="grid">
+{% for l in items %}
+  <a class="listing" href="{{ l.url }}" target="_blank" rel="noopener">
+    {% if l.image %}<img src="{{ l.image }}" loading="lazy" referrerpolicy="no-referrer" alt="">{% endif %}
+    <div><b>${{ '{:,}'.format(l.price) }}</b>{% if l.is_new %} <span class="new">NEW</span>{% endif %}
+    <div>{{ l.title }}</div>
+    <small>{{ '{:,} mi'.format(l.mileage) if l.mileage is not none else 'miles ?' }} &middot; {{ l.location }} &middot; {{ age_text(l.listed_days) }}</small></div>
+  </a>
+{% else %}<p class="muted">No listings for this group yet - run it from Home.</p>{% endfor %}
+</div>
+{% endblock %}

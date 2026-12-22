@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block content %}
+<h1>Schedule &amp; settings</h1>
+<form method="post" action="/settings" class="form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Schedule</h2>
+  <label><input type="checkbox" name="schedule_enabled" {{ 'checked' if settings.schedule.enabled }}> Run on a schedule</label>
+  <div class="row">
+    <label>Every (hours) <input name="every_hours" inputmode="numeric" value="{{ settings.schedule.every_hours }}"></label>
+    <label>From (hour) <input name="start_hour" inputmode="numeric" value="{{ settings.schedule.start_hour }}"></label>
+    <label>Until (hour) <input name="end_hour" inputmode="numeric" value="{{ settings.schedule.end_hour }}"></label>
+  </div>
+  <fieldset><legend>Groups on the schedule</legend>
+    {% for g in groups %}<label><input type="checkbox" name="sched_groups" value="{{ g }}" {{ 'checked' if g in settings.schedule.groups }}> {{ g }}</label>{% endfor %}
+  </fieldset>
+  <label>Minimum minutes between runs <input name="min_gap_minutes" inputmode="numeric" value="{{ settings.min_gap_minutes }}"></label>
+  <h2>Notifications</h2>
+  <label><input type="checkbox" name="notify_enabled" {{ 'checked' if settings.notify.enabled }}> Alerts on</label>
+  <label><input type="checkbox" name="phone" {{ 'checked' if settings.notify.phone }}> Phone (ntfy)</label>
+  <label><input type="checkbox" name="windows" {{ 'checked' if settings.notify.windows }}> PC pop-ups</label>
+  <label>ntfy topic <input name="ntfy_topic" value="{{ settings.notify.ntfy_topic }}"></label>
+  <label>Max alerts per run <input name="max_per_run" inputmode="numeric" value="{{ settings.notify.max_per_run }}"></label>
+  <h2>Areas</h2>
+  {% for a in all_areas %}<label><input type="checkbox" name="areas" value="{{ a }}" {{ 'checked' if a in settings.locations }}> {{ area_names[a] }}</label>{% endfor %}
+  <button class="big">Save settings</button>
+</form>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% block content %}
+<h1>Marketplace Watcher</h1>
+<section class="card">
+  {% if running %}
+    <p><b>Running:</b> <span id="stage">{{ progress.stage }}</span> <span id="count">{{ progress.done }}/{{ progress.total }}</span></p>
+    <script>setInterval(async()=>{const s=await (await fetch('/status.json')).json();
+      if(!s.running){location.reload();return}
+      document.getElementById('stage').textContent=s.progress.stage;
+      document.getElementById('count').textContent=s.progress.done+'/'+s.progress.total},3000)</script>
+  {% elif last %}
+    <p><b>Last run:</b> {{ last.started[:16].replace('T', ' ') }} &middot; {{ last.status }}
+      {% if last.status == 'limited' %}<span class="warn">Facebook limited this run</span>{% endif %}
+      &middot; {{ last.new }} new</p>
+  {% else %}<p>No runs yet.</p>{% endif %}
+  <p><b>Next scheduled run:</b> {{ next.strftime('%a %I:%M %p') if next else 'schedule off' }}</p>
+  {% if confirm_groups %}
+  <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="1">
+    {% for g in confirm_groups %}<input type="hidden" name="groups" value="{{ g }}">{% endfor %}
+    <button class="big">Run anyway</button></form>
+  {% else %}
+  <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="chips">{% for g in groups %}<label><input type="checkbox" name="groups" value="{{ g }}" {{ 'checked' if g in settings.default_groups }}> {{ g }}</label>{% endfor %}</div>
+    <button class="big" {{ 'disabled' if running }}>Run now</button></form>
+  {% endif %}
+  <div class="row">
+    <form method="post" action="/toggle/schedule"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Schedule: {{ 'on' if settings.schedule.enabled else 'off' }}</button></form>
+    <form method="post" action="/toggle/notify"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Alerts: {{ 'on' if settings.notify.enabled else 'off' }}</button></form>
+  </div>
+</section>
+<h2>Newest finds</h2>
+{% for l in new %}
+  <a class="item" href="{{ l.url }}" target="_blank" rel="noopener"><b>${{ '{:,}'.format(l.price) }}</b> {{ l.title }}
+  <small>{{ '{:,} mi'.format(l.mileage) if l.mileage is not none else '' }} &middot; {{ l.location }} &middot; {{ age_text(l.listed_days) }}</small></a>
+{% else %}<p class="muted">Nothing new right now.</p>{% endfor %}
+{% endblock %}

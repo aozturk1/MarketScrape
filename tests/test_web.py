@@ -1,0 +1,126 @@
+import re
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import fbm_scraper as f  # noqa: E402
+from app.models import Search  # noqa: E402
+from app.store import Store  # noqa: E402
+from app.web import create_app  # noqa: E402
+
+
+class FakeRunner:
+    def __init__(self, store, soon=False):
+        self.store, self.soon, self.started, self.running = store, soon, [], False
+        self.progress = {"stage": "idle", "done": 0, "total": 0, "run_id": None}
+
+    def too_soon(self, now=None):
+        return self.soon
+
+    def start(self, groups, trigger):
+        self.started.append((groups, trigger))
+        return True
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    st = Store(tmp_path / "t.db")
+    st.save_search(Search(name="gr-corolla", group="4-door", phrasings=["gr corolla"], include=["gr corolla"]))
+    monkeypatch.setattr(f, "db", lambda: st.con)
+    monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: [])
+    runner = FakeRunner(st)
+    client = TestClient(create_app(st, runner, allow_any_client=True))
+    return st, runner, client
+
+
+def token(client, path="/"):
+    html = client.get(path).text
+    return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+
+
+@pytest.mark.parametrize("path", ["/", "/results", "/searches", "/searches/new", "/settings", "/runs",
+                                  "/status.json", "/manifest.webmanifest", "/static/app.css"])
+def test_pages_render(env, path):
+    _, _, client = env
+    assert client.get(path).status_code == 200
+
+
+def test_run_now_starts_run(env):
+    _, runner, client = env
+    r = client.post("/run", data={"csrf": token(client), "groups": "4-door"}, follow_redirects=False)
+    assert r.status_code == 303 and runner.started == [(["4-door"], "manual")]
+
+
+def test_run_now_too_soon_asks_to_confirm(env):
+    _, runner, client = env
+    runner.soon = True
+    r = client.post("/run", data={"csrf": token(client), "groups": "4-door"})
+    assert "Facebook may cut this short" in r.text and runner.started == []
+    client.post("/run", data={"csrf": token(client), "groups": "4-door", "confirm": "1"})
+    assert runner.started == [(["4-door"], "manual")]
+
+
+def test_post_without_csrf_is_rejected(env):
+    _, runner, client = env
+    client.get("/")
+    assert client.post("/run", data={"groups": "4-door"}).status_code == 403
+    assert runner.started == []
+
+
+def test_invalid_search_form_shows_errors_and_saves_nothing(env):
+    st, _, client = env
+    r = client.post("/searches/new", data={"csrf": token(client, "/searches/new"), "name": "", "group": "4-door",
+                                           "phrasings": "", "include": "", "min_price": "abc", "max_price": "10",
+                                           "max_mileage": "", "min_year": "2020", "max_year": "2010",
+                                           "exclude": "", "sources": "facebook"})
+    assert r.status_code == 400
+    for msg in ("Name is required", "Add at least one search wording", "Min price must be a whole number",
+                "Year from must not be after year to"):
+        assert msg in r.text
+    assert len(st.searches()) == 1
+
+
+def test_create_edit_toggle_delete_search(env):
+    st, _, client = env
+    r = client.post("/searches/new", data={"csrf": token(client, "/searches/new"), "name": "type-r",
+                                           "group": "4-door", "phrasings": "honda civic type r",
+                                           "include": "type r", "min_price": "5000", "max_price": "45000",
+                                           "max_mileage": "79000", "min_year": "2023", "max_year": "",
+                                           "exclude": "", "sources": "facebook"}, follow_redirects=False)
+    assert r.status_code == 303
+    s = [x for x in st.searches() if x.name == "type-r"][0]
+    client.post(f"/searches/{s.id}/toggle", data={"csrf": token(client, "/searches")})
+    assert st.get_search(s.id).enabled is False
+    client.post(f"/searches/{s.id}/delete", data={"csrf": token(client, "/searches")})
+    assert st.get_search(s.id) is None
+
+
+def test_settings_save_schedule(env):
+    st, _, client = env
+    client.post("/settings", data={"csrf": token(client, "/settings"), "every_hours": "2", "start_hour": "9",
+                                   "end_hour": "21", "sched_groups": "4-door", "schedule_enabled": "on",
+                                   "notify_enabled": "on", "phone": "on", "ntfy_topic": "fbm-x",
+                                   "max_per_run": "5", "areas": ["phoenix", "tucson"], "min_gap_minutes": "45"})
+    s = st.settings()
+    assert (s["schedule"]["every_hours"], s["schedule"]["start_hour"], s["schedule"]["end_hour"]) == (2, 9, 21)
+    assert s["notify"]["windows"] is False and s["notify"]["ntfy_topic"] == "fbm-x"
+    assert s["locations"] == ["phoenix", "tucson"]
+
+
+def test_non_tailscale_client_is_refused(tmp_path):
+    st = Store(tmp_path / "t.db")
+    client = TestClient(create_app(st, FakeRunner(st)))          # TestClient host is not allowed
+    assert client.get("/").status_code == 403
+    assert client.post("/run", data={}).status_code == 403
+
+
+def test_run_history_detail(env):
+    st, _, client = env
+    rid = st.start_run("manual", ["4-door"])
+    st.finish_run(rid, status="failed", error="RuntimeError: boom")
+    assert "boom" in client.get(f"/runs/{rid}").text
+    assert client.get("/runs/999").status_code == 404

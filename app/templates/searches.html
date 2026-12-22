@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block content %}
+<h1>Searches</h1>
+<p><a class="button" href="/searches/new">+ Add search</a></p>
+{% for name, g in by_group.items() %}
+<section class="card">
+  <div class="row"><h2>{{ name }}</h2>
+    <form method="post" action="/groups/{{ name|urlencode }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>{{ 'On' if g.group.enabled else 'Off' }}</button></form></div>
+  {% for s in g.searches %}
+  <div class="row">
+    <a href="/searches/{{ s.id }}">{{ s.name }}</a>
+    <small>{{ '$' ~ '{:,}'.format(s.max_price) if s.max_price else 'no cap' }} &middot; {{ '{:,}'.format(s.max_mileage) ~ ' mi' if s.max_mileage else 'any miles' }}</small>
+    <form method="post" action="/searches/{{ s.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>{{ 'On' if s.enabled else 'Off' }}</button></form>
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

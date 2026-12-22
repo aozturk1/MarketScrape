@@ -1,0 +1,21 @@
+:root{--bg:#111;--fg:#eee;--card:#1d1d1d;--muted:#999;--accent:#4a8cff;--warn:#e0a030;--bad:#e05050}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+main{padding:16px 16px 84px;max-width:900px;margin:auto}h1{font-size:22px}h2{font-size:18px;margin:16px 0 8px}
+a{color:var(--accent)}.muted{color:var(--muted)}small{color:var(--muted);display:block}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button,.button{background:#262626;color:var(--fg);border:1px solid #444;border-radius:8px;padding:10px 14px;font-size:15px;text-decoration:none;display:inline-block}
+button.big{width:100%;background:var(--accent);border:0;font-weight:600;margin:8px 0}button.danger{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.5}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{padding:6px 10px;border:1px solid #444;border-radius:16px;text-decoration:none;color:var(--fg)}
+.chip.on{border-color:var(--accent)}.warn{color:var(--warn)}.msg{background:#2a2410;border:1px solid var(--warn);padding:10px;border-radius:8px}
+.item{display:block;background:var(--card);border-radius:10px;padding:10px 12px;margin:8px 0;color:var(--fg);text-decoration:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.listing{background:var(--card);border-radius:10px;overflow:hidden;color:var(--fg);text-decoration:none}
+.listing img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#333;display:block}.listing>div{padding:10px}
+.new{background:#2e7d32;font-size:11px;padding:2px 6px;border-radius:4px}
+.form label{display:block;margin:10px 0}.form input:not([type=checkbox]),.form textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#1a1a1a;color:var(--fg);font-size:16px}
+.errors{background:#2a1414;border:1px solid var(--bad);border-radius:8px;padding:10px 10px 10px 28px}pre.error{white-space:pre-wrap;color:var(--bad)}
+fieldset{border:1px solid #333;border-radius:8px}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#181818;border-top:1px solid #333;padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{flex:1;text-align:center;padding:14px 0;color:var(--muted);text-decoration:none;font-size:14px}.tabs a.on{color:var(--fg);font-weight:600}
