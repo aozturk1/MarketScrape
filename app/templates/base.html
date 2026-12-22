@@ -18,4 +18,15 @@
   <a href="/settings" class="{{ 'on' if tab == 'settings' }}">Settings</a>
   <a href="/runs" class="{{ 'on' if tab in ('runs', 'run_detail') }}">Runs</a>
 </nav>
+<script>
+// Toggles reload the page; put the user back where they were instead of at the top.
+(() => {
+  const key = "scroll:" + location.pathname;
+  try {
+    const y = sessionStorage.getItem(key);
+    if (y !== null) { sessionStorage.removeItem(key); window.scrollTo(0, Number(y)); }
+    document.addEventListener("submit", () => sessionStorage.setItem(key, String(window.scrollY)));
+  } catch (e) { /* storage blocked: plain reload */ }
+})();
+</script>
 </body></html>

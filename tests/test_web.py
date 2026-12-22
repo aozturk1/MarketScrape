@@ -171,3 +171,17 @@ def test_ip_guard_with_real_addresses(tmp_path):
     from app.web import client_allowed
     assert client_allowed("127.0.0.1") and client_allowed("100.101.2.3") and client_allowed("::1")
     assert not client_allowed("192.168.1.5") and not client_allowed("8.8.8.8") and not client_allowed("testclient")
+
+
+# ---------------- UI: keep scroll position, menu placement
+
+def test_pages_restore_scroll_after_a_toggle(env):
+    _, _, client = env
+    html = client.get("/searches").text
+    assert "sessionStorage" in html and "scrollTo" in html          # remembers scroll across the reload
+
+
+def test_menu_moves_to_top_on_wide_screens(env):
+    _, _, client = env
+    css = client.get("/static/app.css").text
+    assert "@media (min-width:" in css and ".tabs{top:0" in css.replace(" ", "")

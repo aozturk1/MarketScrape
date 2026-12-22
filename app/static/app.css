@@ -19,3 +19,9 @@ button:disabled{opacity:.5}
 fieldset{border:1px solid #333;border-radius:8px}
 .tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#181818;border-top:1px solid #333;padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{flex:1;text-align:center;padding:14px 0;color:var(--muted);text-decoration:none;font-size:14px}.tabs a.on{color:var(--fg);font-weight:600}
+/* wider screens (PC/tablet): menu as a top bar; phones keep the thumb-friendly bottom bar */
+@media (min-width: 700px){
+.tabs{top:0;bottom:auto;border-top:0;border-bottom:1px solid #333;padding-bottom:0;justify-content:center}
+.tabs a{flex:0 0 auto;padding:14px 22px;font-size:15px}
+main{padding:72px 16px 24px}
+}
