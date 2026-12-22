@@ -315,6 +315,45 @@ THIN_PAGE = 30        # a full search page scrolls to ~45-55 cards; a page FB li
                       # past its first screen (~15-24 cards)
 
 
+PAGINATION = "CometMarketplaceSearchContentPagination"     # the request FB's page makes when scrolled
+
+
+def is_limited(ctx) -> bool:
+    """True once Facebook has answered "Rate limit exceeded" during this run."""
+    return getattr(ctx, "_fb_limited", False)
+
+
+def watch_rate_limit(ctx):
+    """Notice FB's "Rate limit exceeded" and stop asking. FB's own page retries a refused scroll
+    request nonstop (~80 in 10s per tab), so without this every open tab keeps hammering it.
+    The limit isn't tied to cookies: a brand-new profile gets it too, so only waiting helps."""
+    if hasattr(ctx, "_fb_limited"):
+        return
+    ctx._fb_limited = False
+
+    def is_scroll(request):
+        return "/api/graphql" in request.url and PAGINATION in request.headers.get("x-fb-friendly-name", "")
+
+    def on_response(response):
+        if ctx._fb_limited or not is_scroll(response.request):
+            return
+        try:
+            if "Rate limit exceeded" in response.text()[:1000]:
+                ctx._fb_limited = True
+                print("  Facebook says: rate limit exceeded - no more scrolling this run")
+        except Exception:
+            pass                             # tab closed before the answer was read
+
+    def on_request(route):
+        if ctx._fb_limited and is_scroll(route.request):
+            route.abort()
+        else:
+            route.fallback()
+
+    ctx.on("response", on_response)
+    ctx.route("**/api/graphql/**", on_request)
+
+
 def reset_fb_session(ctx):
     """Fresh logged-out visitor: FB tracks heavy use by cookie and by site storage."""
     ctx.clear_cookies()
@@ -330,7 +369,9 @@ def reset_fb_session(ctx):
 def scrape_in_batches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int], max_tabs: int = 10,
                       keywords: dict[str, list[str]] | None = None, pause: float = 15):
     """Run scrape_searches over `jobs` a batch at a time, so FB never sees dozens of tabs.
-    Pages that come back cut short (FB limiting us) are redone once at the end."""
+    Pages that come back cut short are redone once at the end, unless FB said we're over its
+    rate limit: then every page keeps its first screen and nothing is redone."""
+    watch_rate_limit(ctx)
     out, names = {}, list(jobs)
     for i in range(0, len(names), max_tabs):
         if i:
@@ -340,7 +381,7 @@ def scrape_in_batches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int], ma
         out.update(scrape_searches(ctx, {n: jobs[n] for n in names[i:i + max_tabs]}, max_scrolls, keywords))
 
     thin = [n for n in names if len(out.get(n, [])) < THIN_PAGE]
-    if thin:
+    if thin and not is_limited(ctx):
         print(f"  redoing {len(thin)} of {len(names)} search pages Facebook cut short: "
               + ", ".join(f"{n.split('@')[0]}={len(out.get(n, []))}" for n in thin[:6]) + (" ..." if len(thin) > 6 else ""))
         time.sleep(random.uniform(pause * 1.5, pause * 2))
@@ -349,6 +390,8 @@ def scrape_in_batches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int], ma
             if i:
                 time.sleep(random.uniform(pause, pause * 1.3))
                 reset_fb_session(ctx)
+                if is_limited(ctx):
+                    break
             again = scrape_searches(ctx, {n: jobs[n] for n in thin[i:i + max_tabs]}, max_scrolls, keywords)
             for n, cards in again.items():          # keep whichever attempt got more
                 if len(cards) > len(out.get(n, [])):
@@ -402,6 +445,11 @@ def scrape_searches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int],
 
     i = 0
     while live:
+        if is_limited(ctx):                  # scrolling would only be refused: keep the first screens
+            for name in list(live):
+                finish(name)
+            report("searching", len(out), len(pages))
+            break
         for page in live.values():
             page.mouse.wheel(0, random.randint(2500, 4000))
         time.sleep(random.uniform(1.0, 1.8))   # one pause covers every tab
@@ -928,6 +976,8 @@ def search_all(ctx, cfg: dict, searches: list[dict], con, verbose: bool = False)
     # Each logged-out page caps at ~73 cards and FB shuffles which matches land under the cap,
     # so a second pass (fresh visitor, after a gap) catches the few a single pass misses.
     for _ in range(cfg.get("passes", 1) - 1):
+        if is_limited(ctx):
+            break
         time.sleep(cfg.get("pass_gap", 60))
         reset_fb_session(ctx)
         merge_pages(found, scrape_in_batches(ctx, urls, scrolls, cfg.get("max_tabs", 10), words,
@@ -939,7 +989,7 @@ def search_all(ctx, cfg: dict, searches: list[dict], con, verbose: bool = False)
     retry = {j: build_url(s, loc, newest_first=False) for j, (s, loc) in jobs.items()
              if j not in unsorted and s.get("query")
              and on_topic_share(found[j], filters[s["name"]]) < 0.2}
-    if retry:
+    if retry and not is_limited(ctx):        # a limited page is short, not badly sorted
         print(f"retrying unsorted (remembered for next time): {', '.join(retry)}")
         con.executemany("INSERT OR IGNORE INTO unsorted_jobs VALUES (?)", [(j,) for j in retry])
         con.commit()
