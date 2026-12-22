@@ -7,7 +7,9 @@ Unregister-ScheduledTask -TaskName "Marketplace 4-door alerts" -Confirm:$false -
 
 $action  = New-ScheduledTaskAction -Execute $pythonw -Argument "`"$dir\run_app.pyw`"" -WorkingDirectory $dir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -MultipleInstances IgnoreNew
+# restart within a minute if the app crashes (any non-zero exit), so alerts don't silently stop
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 `
+  -MultipleInstances IgnoreNew -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
 Register-ScheduledTask -TaskName "Marketplace app" -Description "Marketplace Watcher web app on port 8787 (Tailscale)" `
   -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName "Marketplace app"

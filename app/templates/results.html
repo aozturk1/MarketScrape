@@ -7,7 +7,7 @@
 <div class="grid">
 {% for l in items %}
   <a class="listing" href="{{ l.url }}" target="_blank" rel="noopener">
-    {% if l.image %}<img src="{{ l.image }}" loading="lazy" referrerpolicy="no-referrer" alt="">{% endif %}
+    {% if thumb(l) %}<img src="{{ thumb(l) }}" loading="lazy" referrerpolicy="no-referrer" alt="">{% endif %}
     <div><b>${{ '{:,}'.format(l.price) }}</b>{% if l.is_new %} <span class="new">NEW</span>{% endif %}
     <div>{{ l.title }}</div>
     <small>{{ '{:,} mi'.format(l.mileage) if l.mileage is not none else 'miles ?' }} &middot; {{ l.location }} &middot; {{ age_text(l.listed_days) }}</small></div>

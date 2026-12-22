@@ -108,3 +108,23 @@ def test_runs_and_notified(tmp_path):
     assert not st.was_notified("11")
     st.mark_notified(["11", "11"])
     assert st.was_notified("11")
+
+
+def test_interrupted_runs_are_marked_failed(tmp_path):
+    st, _ = make(tmp_path)
+    rid = st.start_run("schedule", ["4-door"])
+    assert st.recover_interrupted_runs() == 1
+    r = st.get_run(rid)
+    assert r["status"] == "failed" and "Interrupted" in r["error"] and r["finished"]
+
+
+def test_store_and_engine_db_use_wal_with_long_busy_timeout(tmp_path):
+    st, _ = make(tmp_path)
+    assert st.con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert st.con.execute("PRAGMA busy_timeout").fetchone()[0] >= 30000
+
+
+def test_name_taken(tmp_path):
+    st, _ = make(tmp_path)
+    sid = st.save_search(Search(name="z", group="4-door", phrasings=["z"], include=["z"]))
+    assert st.name_taken("z") and not st.name_taken("z", except_id=sid) and not st.name_taken("y")

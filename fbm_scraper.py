@@ -621,7 +621,10 @@ def open_browser(p, headless: bool, user_agent: str | None = None):
 # ---------------------------------------------------------------- storage ----
 
 def db():
-    con = sqlite3.connect(DB_PATH)
+    # WAL + a long busy timeout: the app writes settings/runs while a run holds a write
+    # transaction in fill_details (rollback journal made those writes fail after 5 s)
+    con = sqlite3.connect(DB_PATH, timeout=30)
+    con.execute("PRAGMA journal_mode=WAL")
     con.execute("""CREATE TABLE IF NOT EXISTS seen (
         id TEXT PRIMARY KEY, first_seen TEXT, last_price INTEGER, title TEXT)""")
     cols = [r[1] for r in con.execute("PRAGMA table_info(seen)")]

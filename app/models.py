@@ -83,7 +83,7 @@ def parse_form(form: dict) -> tuple[Search, list[str]]:
         raw = str(form.get(attr, "")).replace(",", "").replace("$", "").strip()
         if raw == "":
             nums[attr] = None
-        elif raw.lstrip("-").isdigit():
+        elif raw.lstrip("-").isascii() and raw.lstrip("-").isdigit():
             nums[attr] = int(raw)
         else:
             nums[attr] = None

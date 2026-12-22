@@ -45,3 +45,8 @@ def test_parse_form_handles_junk_without_raising():
                           "max_year": "", "exclude": "", "sources": "facebook"})
     assert s.phrasings == ["a", "b"] and s.include == ["a", "b"] and s.max_mileage == 79000
     assert "Min price must be a whole number" in errs
+
+
+def test_parse_form_unicode_digits_do_not_raise():
+    s, errs = parse_form({"name": "t", "group": "g", "phrasings": "a", "include": "a", "min_price": "²"})
+    assert s.min_price is None and "Min price must be a whole number" in errs

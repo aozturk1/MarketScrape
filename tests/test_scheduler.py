@@ -72,3 +72,9 @@ def test_tick_starts_scheduled_run():
     r = FakeRunner()
     assert Scheduler(FakeStore(at(8)), r).tick(at(11, 1)) is True
     assert r.started == [(["4-door"], "schedule")]
+
+
+def test_no_catch_up_outside_active_hours():
+    # PC wakes at 3am after missing the 8pm slot: wait for 8am instead of alerting at night
+    assert due(at(3), SCHED, last_scheduled=at(17, d=20), last_any=at(17, d=20), min_gap=GAP) is False
+    assert due(at(8, 1), SCHED, last_scheduled=at(17, d=20), last_any=at(17, d=20), min_gap=GAP) is True

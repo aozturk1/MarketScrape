@@ -34,8 +34,9 @@ SEARCH_FIELDS = ("phrasings", "include", "min_price", "max_price", "max_mileage"
 
 class Store:
     def __init__(self, path):
-        self.con = sqlite3.connect(str(path), check_same_thread=False)
+        self.con = sqlite3.connect(str(path), check_same_thread=False, timeout=30)
         self.con.row_factory = sqlite3.Row
+        self.con.execute("PRAGMA journal_mode=WAL")      # readers/writers don't block each other
         self.lock = threading.RLock()
         with self.lock:
             self.con.executescript("""
@@ -112,6 +113,11 @@ class Store:
             self.con.commit()
         return s.id
 
+    def name_taken(self, name: str, except_id: int | None = None) -> bool:
+        with self.lock:
+            r = self.con.execute("SELECT id FROM app_searches WHERE name=?", (name,)).fetchone()
+        return r is not None and r["id"] != except_id
+
     def delete_search(self, sid: int) -> None:
         with self.lock:
             self.con.execute("DELETE FROM app_searches WHERE id=?", (sid,))
@@ -169,6 +175,15 @@ class Store:
                              (datetime.now().isoformat(timespec="seconds"), status, pages, cut_short, new,
                               json.dumps(seconds or {}), error, run_id))
             self.con.commit()
+
+    def recover_interrupted_runs(self) -> int:
+        """At startup: runs still 'running' were cut off by the app stopping; mark them failed."""
+        with self.lock:
+            n = self.con.execute("UPDATE app_runs SET status='failed', finished=?, "
+                                 "error='Interrupted: the app stopped during this run' WHERE status='running'",
+                                 (datetime.now().isoformat(timespec="seconds"),)).rowcount
+            self.con.commit()
+        return n
 
     def _run_dict(self, r) -> dict:
         d = dict(r)

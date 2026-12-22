@@ -1,6 +1,8 @@
 """Phone-first web UI. Only localhost and Tailscale clients are served; every form needs the CSRF token."""
 import ipaddress
+import re
 import secrets
+import socket
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -27,16 +29,30 @@ def client_allowed(host: str | None) -> bool:
     return any(ip in net for net in ALLOWED_NETS)
 
 
+def host_allowed(host_header: str | None) -> bool:
+    """Only names that mean this PC: blocks DNS-rebinding pages that resolve to 127.0.0.1."""
+    h = (host_header or "").strip().lower()
+    h = h[1:h.index("]")] if h.startswith("[") and "]" in h else h.rsplit(":", 1)[0] if h.count(":") == 1 else h
+    if h in ("localhost", socket.gethostname().lower()) or h.endswith(".ts.net"):
+        return True
+    return client_allowed(h)
+
+
 def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
     app = FastAPI(title="Marketplace Watcher", docs_url=None, redoc_url=None, openapi_url=None)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
-    templates.env.globals.update(age_text=fbm_scraper.age_text, area_names=AREA_NAMES)
+    def thumb(l) -> str:
+        """Saved photo (doesn't expire) if the engine downloaded one, else Facebook's link."""
+        return f"/thumbs/{l.id}.jpg" if (fbm_scraper.THUMB_DIR / f"{l.id}.jpg").exists() else l.image
+    templates.env.globals.update(age_text=fbm_scraper.age_text, area_names=AREA_NAMES, thumb=thumb)
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
         if not allow_any_client and not client_allowed(request.client.host if request.client else None):
             return HTMLResponse("Not available on this network", status_code=403)
+        if not host_allowed(request.headers.get("host")):
+            return HTMLResponse("Unknown host", status_code=403)
         token = request.cookies.get("csrf") or secrets.token_urlsafe(24)
         request.state.csrf = token
         if request.method == "POST":
@@ -149,6 +165,8 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         existing = store.get_search(sid) if sid is not None else None
         if existing:
             s.enabled = existing.enabled
+        if s.name and store.name_taken(s.name, except_id=sid):
+            errors.append("A search with this name already exists")
         if errors:
             return form_page(request, s, errors, status_code=400)
         store.save_search(s)
@@ -197,6 +215,10 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
             except ValueError:
                 return default
         st = store.settings()
+        if num("end_hour", 22, 1, 24) <= num("start_hour", 8, 0, 23):
+            return page(request, "settings.html", status_code=400, settings=st, groups=group_names(),
+                        all_areas=list(AREA_NAMES),
+                        message="Until must be later than From (for example From 8, Until 22).")
         store.set_setting("schedule", {"enabled": form.get("schedule_enabled") == "on",
                                        "every_hours": num("every_hours", 3, 1, 24),
                                        "start_hour": num("start_hour", 8, 0, 23),
@@ -223,6 +245,12 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         if not r:
             return HTMLResponse("No such run", status_code=404)
         return page(request, "run_detail.html", run=r)
+
+    @app.get("/thumbs/{name}")
+    def thumbnail(name: str):
+        if not re.fullmatch(r"\d+\.jpg", name) or not (fbm_scraper.THUMB_DIR / name).exists():
+            return HTMLResponse("No such photo", status_code=404)
+        return FileResponse(fbm_scraper.THUMB_DIR / name, media_type="image/jpeg")
 
     @app.get("/manifest.webmanifest")
     def manifest():

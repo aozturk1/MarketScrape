@@ -38,6 +38,8 @@ def due(now: datetime, sched: dict, last_scheduled: datetime | None, last_any: d
         min_gap: timedelta) -> bool:
     if not sched.get("enabled", True):
         return False
+    if not sched["start_hour"] <= now.hour < sched["end_hour"]:
+        return False                             # missed slots wait for active hours (no 3am alerts)
     slot = latest_slot(now, sched)
     if slot is None:
         return False

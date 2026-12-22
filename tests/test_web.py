@@ -33,7 +33,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(f, "db", lambda: st.con)
     monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: [])
     runner = FakeRunner(st)
-    client = TestClient(create_app(st, runner, allow_any_client=True))
+    client = TestClient(create_app(st, runner, allow_any_client=True), base_url="http://localhost")
     return st, runner, client
 
 
@@ -124,3 +124,50 @@ def test_run_history_detail(env):
     st.finish_run(rid, status="failed", error="RuntimeError: boom")
     assert "boom" in client.get(f"/runs/{rid}").text
     assert client.get("/runs/999").status_code == 404
+
+
+# ---------------- final-review fixes
+
+def test_duplicate_search_name_shows_error_not_500(env):
+    st, _, client = env
+    form = {"group": "4-door", "phrasings": "gr corolla", "include": "gr corolla", "min_price": "", "max_price": "",
+            "max_mileage": "", "min_year": "", "max_year": "", "exclude": "", "sources": "facebook"}
+    r = client.post("/searches/new", data={"csrf": token(client, "/searches/new"), "name": "gr-corolla", **form})
+    assert r.status_code == 400 and "A search with this name already exists" in r.text
+    assert len(st.searches()) == 1
+
+
+def test_schedule_hours_that_never_run_are_rejected(env):
+    st, _, client = env
+    r = client.post("/settings", data={"csrf": token(client, "/settings"), "every_hours": "3", "start_hour": "22",
+                                       "end_hour": "6", "sched_groups": "4-door", "schedule_enabled": "on",
+                                       "min_gap_minutes": "45", "areas": "phoenix", "max_per_run": "5"})
+    assert r.status_code == 400 and "Until must be later than From" in r.text
+    assert (st.settings()["schedule"]["start_hour"], st.settings()["schedule"]["end_hour"]) == (8, 22)
+
+
+def test_results_prefer_saved_thumbnail(env, monkeypatch, tmp_path):
+    st, _, client = env
+    thumbs = tmp_path / "thumbs"
+    thumbs.mkdir()
+    (thumbs / "77.jpg").write_bytes(b"jpg")
+    monkeypatch.setattr(f, "THUMB_DIR", thumbs)
+    l = f.Listing(id="77", url="u", title="2024 Toyota gr corolla", price=30000, image="https://cdn/expiring.jpg")
+    monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: [l])
+    html = client.get("/results?group=4-door").text
+    assert 'src="/thumbs/77.jpg"' in html and "expiring" not in html
+    assert client.get("/thumbs/77.jpg").content == b"jpg"
+
+
+@pytest.mark.parametrize("host,ok", [("localhost:8787", True), ("127.0.0.1:8787", True),
+                                     ("mypc.tail1234.ts.net:8787", True), ("100.101.2.3:8787", True),
+                                     ("evil.example.com", False), ("rebind.attacker.net:8787", False)])
+def test_host_header_must_be_ours(env, host, ok):
+    _, _, client = env
+    assert (client.get("/", headers={"host": host}).status_code == 200) is ok
+
+
+def test_ip_guard_with_real_addresses(tmp_path):
+    from app.web import client_allowed
+    assert client_allowed("127.0.0.1") and client_allowed("100.101.2.3") and client_allowed("::1")
+    assert not client_allowed("192.168.1.5") and not client_allowed("8.8.8.8") and not client_allowed("testclient")

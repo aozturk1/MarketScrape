@@ -20,6 +20,9 @@ from app.web import create_app  # noqa: E402
 store = Store(fbm_scraper.DB_PATH)
 if store.import_config_once(ROOT / "config.toml"):
     print("imported config.toml into the app database")
+n = store.recover_interrupted_runs()
+if n:
+    print(f"marked {n} interrupted run(s) as failed")
 runner = Runner(store)
 Scheduler(store, runner).start()
 uvicorn.run(create_app(store, runner), host="0.0.0.0", port=8787, log_config=None, access_log=False)

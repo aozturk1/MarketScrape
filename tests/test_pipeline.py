@@ -84,3 +84,10 @@ def test_report_calls_progress_hook_and_ignores_errors(monkeypatch):
     monkeypatch.setattr(f, "PROGRESS", lambda *a: 1 / 0)
     f.report("searching", 4, 40)               # must not raise
     assert seen == [("searching", 3, 40)]
+
+
+def test_engine_db_uses_wal_and_busy_timeout(tmp_path, monkeypatch):
+    monkeypatch.setattr(f, "DB_PATH", tmp_path / "seen.db")
+    con = f.db()
+    assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert con.execute("PRAGMA busy_timeout").fetchone()[0] >= 30000
