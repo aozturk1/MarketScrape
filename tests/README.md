@@ -29,7 +29,7 @@ There is no complete list from Facebook to compare against, so the union of all 
 | union of all runs (reference) | | | 23 | 4 | 3 |
 
 Later finding (2026-12-22): when a page is cut short, Facebook has answered "Rate limit exceeded".
-The scraper now stops scrolling at the first one and skips the redo.
+The scraper now stops scrolling at the first one, waits a minute, and retries once.
 
 Findings:
 1. **One batch is 3x faster** (40 s vs ~125 s). The limit is triggered by back-to-back

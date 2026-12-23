@@ -32,8 +32,14 @@ add(15); addEventListener('scroll', more);
 def facebook(monkeypatch):
     sync_api = pytest.importorskip("playwright.sync_api")
     real_sleep = f.time.sleep
-    monkeypatch.setattr(f.time, "sleep", lambda s: real_sleep(min(s, 0.05)))
-    state = {"limited": False, "asked": 0, "loads": 0}
+    state = {"limited": False, "asked": 0, "loads": 0, "lifts_after_wait": False}
+
+    def sleep(s):
+        if s >= 45 and state["lifts_after_wait"]:       # the quiet wait before the retry
+            state["limited"] = False
+        real_sleep(min(s, 0.05))
+
+    monkeypatch.setattr(f.time, "sleep", sleep)
 
     def serve(route):
         if "/api/graphql" in route.request.url:
@@ -65,8 +71,17 @@ def test_stops_asking_once_limited_and_keeps_first_screen(facebook):
     out = run(ctx)
     assert {j: len(c) for j, c in out.items()} == dict.fromkeys(JOBS, 15)
     assert f.is_limited(ctx)
-    assert state["asked"] <= 2 * len(JOBS), "kept hammering after being refused"
-    assert state["loads"] == len(JOBS), "redid pages that would only be refused again"
+    assert state["asked"] <= 4 * len(JOBS), "kept hammering after being refused"
+    assert state["loads"] == 2 * len(JOBS), "should retry exactly once"
+
+
+def test_waits_quietly_then_gets_full_pages_when_the_limit_lifts(facebook):
+    """Real runs on 2026-12-22 were refused at first and full a minute later."""
+    ctx, state = facebook
+    state.update(limited=True, lifts_after_wait=True)
+    out = run(ctx)
+    assert all(len(c) == 60 for c in out.values())
+    assert not f.is_limited(ctx)
 
 
 def test_scrolls_fully_when_not_limited(facebook):

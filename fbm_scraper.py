@@ -323,8 +323,12 @@ THIN_PAGE = 30        # a full search page scrolls to ~45-55 cards; a page FB li
 PAGINATION = "CometMarketplaceSearchContentPagination"     # the request FB's page makes when scrolled
 
 
+LIMIT_WAIT = 60       # quiet seconds after "Rate limit exceeded" before the one retry; the limit
+                      # often lifts within a minute or so
+
+
 def is_limited(ctx) -> bool:
-    """True once Facebook has answered "Rate limit exceeded" during this run."""
+    """True once Facebook has answered "Rate limit exceeded" (cleared for the one retry)."""
     return getattr(ctx, "_fb_limited", False)
 
 
@@ -345,7 +349,7 @@ def watch_rate_limit(ctx):
         try:
             if "Rate limit exceeded" in response.text()[:1000]:
                 ctx._fb_limited = True
-                print("  Facebook says: rate limit exceeded - no more scrolling this run")
+                print("  Facebook says: rate limit exceeded - stopped scrolling")
         except Exception:
             pass                             # tab closed before the answer was read
 
@@ -374,8 +378,8 @@ def reset_fb_session(ctx):
 def scrape_in_batches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int], max_tabs: int = 10,
                       keywords: dict[str, list[str]] | None = None, pause: float = 15):
     """Run scrape_searches over `jobs` a batch at a time, so FB never sees dozens of tabs.
-    Pages that come back cut short are redone once at the end, unless FB said we're over its
-    rate limit: then every page keeps its first screen and nothing is redone."""
+    Pages that come back cut short are redone once at the end. If FB said we're over its rate
+    limit, we stop at once, wait quietly first, and stop for good if it refuses again."""
     watch_rate_limit(ctx)
     out, names = {}, list(jobs)
     for i in range(0, len(names), max_tabs):
@@ -386,10 +390,14 @@ def scrape_in_batches(ctx, jobs: dict[str, str], max_scrolls: dict[str, int], ma
         out.update(scrape_searches(ctx, {n: jobs[n] for n in names[i:i + max_tabs]}, max_scrolls, keywords))
 
     thin = [n for n in names if len(out.get(n, [])) < THIN_PAGE]
-    if thin and not is_limited(ctx):
+    if thin:
         print(f"  redoing {len(thin)} of {len(names)} search pages Facebook cut short: "
               + ", ".join(f"{n.split('@')[0]}={len(out.get(n, []))}" for n in thin[:6]) + (" ..." if len(thin) > 6 else ""))
-        time.sleep(random.uniform(pause * 1.5, pause * 2))
+        if is_limited(ctx):
+            time.sleep(random.uniform(LIMIT_WAIT, LIMIT_WAIT * 1.25))
+            ctx._fb_limited = False
+        else:
+            time.sleep(random.uniform(pause * 1.5, pause * 2))
         reset_fb_session(ctx)
         for i in range(0, len(thin), max_tabs):
             if i:
