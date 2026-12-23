@@ -149,16 +149,12 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
 
     @app.post("/searches/{sid}/toggle")
     def toggle_search(sid: int):
-        s = store.get_search(sid)
-        if s:
-            store.set_search_enabled(sid, not s.enabled)
+        store.toggle_search(sid)
         return RedirectResponse("/searches", status_code=303)
 
     @app.post("/groups/{name}/toggle")
     def toggle_group(name: str):
-        g = next((g for g in store.groups() if g["name"] == name), None)
-        if g:
-            store.set_group(name, enabled=not g["enabled"])
+        store.toggle_group(name)
         return RedirectResponse("/searches", status_code=303)
 
     # ---------------- Settings: running, schedule, alerts, areas

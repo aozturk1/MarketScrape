@@ -148,6 +148,32 @@ class Store:
         self.set_setting("imported", True)
         return True
 
+    # ---- the switches on the Searches page
+    def toggle_group(self, name: str) -> None:
+        """Off turns off everything in the group; on brings back the searches that were on."""
+        g = next((g for g in self.groups() if g["name"] == name), None)
+        if not g:
+            return
+        searches = self.searches(name)
+        if not g["enabled"] and not any(s.enabled for s in searches):
+            for s in searches:                           # nothing to bring back: turn them all on
+                self.set_search_enabled(s.id, True)
+        self.set_group(name, enabled=not g["enabled"])
+
+    def toggle_search(self, sid: int) -> None:
+        s = self.get_search(sid)
+        if not s:
+            return
+        group_on = any(g["enabled"] for g in self.groups() if g["name"] == s.group)
+        if group_on:
+            self.set_search_enabled(sid, not s.enabled)
+            if not any(x.enabled for x in self.searches(s.group)):
+                self.set_group(s.group, enabled=False)
+        else:                                            # shown as off: turn on just this one
+            for x in self.searches(s.group):
+                self.set_search_enabled(x.id, x.id == sid)
+            self.set_group(s.group, enabled=True)
+
     def engine_config(self, groups: list[str] | None = None) -> dict:
         st = self.settings()
         on = {g["name"] for g in self.groups() if g["enabled"]}

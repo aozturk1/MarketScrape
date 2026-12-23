@@ -274,3 +274,26 @@ def test_home_screen_icon_and_name(env):
     apple = re.search(r'rel="apple-touch-icon" href="([^"]+)"', html).group(1)      # iPhones ignore SVG icons
     for url in [apple] + [i["src"] for i in m["icons"] if i["type"] == "image/png"]:
         assert client.get(url).content.startswith(b"\x89PNG"), url
+
+
+def test_group_switch_controls_its_searches(env):
+    st, _, client = env
+    for n in ("civic", "integra"):
+        st.save_search(Search(name=n, group="4-door", phrasings=[n], include=[n]))
+    ids = {s.name: s.id for s in st.searches()}
+    group = "/groups/4-door/toggle"
+
+    def tap(url):
+        """Tap a switch; return (group on?, searches shown on, searches a run would use)."""
+        html = client.post(url, data={"csrf": token(client, "/searches")}).text
+        shown = dict((label, v == "true") for v, label in re.findall(r'aria-checked="(\w+)" aria-label="([^"]+)"', html))
+        main = shown.pop("4-door group")
+        return main, sorted(k for k, v in shown.items() if v), sorted(s["name"] for s in st.engine_config()["search"])
+
+    assert tap(f"/searches/{ids['civic']}/toggle") == (True, ["GR Corolla", "Integra"], ["gr-corolla", "integra"])
+    assert tap(group) == (False, [], [])
+    assert tap(group) == (True, ["GR Corolla", "Integra"], ["gr-corolla", "integra"])      # civic stays off
+    assert tap(group) == (False, [], [])
+    assert tap(f"/searches/{ids['civic']}/toggle") == (True, ["Civic"], ["civic"])         # only the one tapped
+    assert tap(f"/searches/{ids['civic']}/toggle") == (False, [], [])                      # last one off -> group off
+    assert tap(group) == (True, ["Civic", "GR Corolla", "Integra"], ["civic", "gr-corolla", "integra"])

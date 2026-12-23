@@ -11,9 +11,10 @@
     {% else %}<span class="soft">Not run yet</span>{% endif %}</div>
     {{ toggle('/groups/' ~ name|urlencode ~ '/toggle', g.group.enabled, name ~ ' group', csrf) }}</div>
   {% for s in g.searches %}
-  <div class="line{{ '' if s.enabled else ' off' }}">
+  {% set on = g.group.enabled and s.enabled %}
+  <div class="line{{ '' if on else ' off' }}">
     <a class="go" href="/searches/{{ s.id }}"><b>{{ nice_name(s.name) }}</b><span class="soft">{{ limits(s) }}</span></a>
-    {{ toggle('/searches/' ~ s.id ~ '/toggle', s.enabled, nice_name(s.name), csrf) }}
+    {{ toggle('/searches/' ~ s.id ~ '/toggle', on, nice_name(s.name), csrf) }}
   </div>
   {% endfor %}
 </section>
