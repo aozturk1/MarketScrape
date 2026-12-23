@@ -1,17 +1,10 @@
-{% extends "base.html" %}{% block content %}
-<h1>Results</h1>
-<div class="chips">{% for g in groups %}<a class="chip {{ 'on' if g == group }}" href="/results?group={{ g|urlencode }}&sort={{ sort }}">{{ g }}</a>{% endfor %}</div>
-<div class="chips">{% for k, label in [('new','Newest'),('price','Price'),('miles','Miles'),('year','Year')] %}
-  <a class="chip {{ 'on' if sort == k }}" href="/results?group={{ group|urlencode }}&sort={{ k }}">{{ label }}</a>{% endfor %}</div>
-<p class="muted">{{ items|length }} listings</p>
-<div class="grid">
-{% for l in items %}
-  <a class="listing" href="{{ l.url }}" target="_blank" rel="noopener">
-    {% if thumb(l) %}<img src="{{ thumb(l) }}" loading="lazy" referrerpolicy="no-referrer" alt="">{% endif %}
-    <div><b>${{ '{:,}'.format(l.price) }}</b>{% if l.is_new %} <span class="new">NEW</span>{% endif %}
-    <div>{{ l.title }}</div>
-    <small>{{ '{:,} mi'.format(l.mileage) if l.mileage is not none else 'miles ?' }} &middot; {{ l.location }} &middot; {{ age_text(l.listed_days) }}</small></div>
-  </a>
-{% else %}<p class="muted">No listings for this group yet - run it from Home.</p>{% endfor %}
+{% extends "base.html" %}{% from "_parts.html" import car %}{% block content %}
+<div class="top"><h1>Results</h1><span class="soft">{{ items|length }} listing{{ '' if items|length == 1 else 's' }}</span></div>
+<div class="filters">
+  <nav class="pills scroll" aria-label="Group">{% for g in groups %}<a class="pill{{ ' on' if g == group }}"{% if g == group %} aria-current="true"{% endif %} href="/results?group={{ g|urlencode }}&sort={{ sort }}">{{ g }}</a>{% endfor %}</nav>
+  <nav class="sort" aria-label="Sort"><span style="padding:4px 0">Sort by</span>{% for k, label in [('new','Newest'),('price','Price'),('miles','Miles'),('year','Year')] %}
+    <a{% if sort == k %} class="on" aria-current="true"{% endif %} href="/results?group={{ (group or '')|urlencode }}&sort={{ k }}">{{ label }}</a>{% endfor %}</nav>
 </div>
+{% if items %}<div class="grid">{% for l in items %}{{ car(l) }}{% endfor %}</div>
+{% else %}<div class="empty"><b>No listings in this group yet</b>Run a check to look for matches.<br><a class="btn primary" href="/">Go to Home</a></div>{% endif %}
 {% endblock %}

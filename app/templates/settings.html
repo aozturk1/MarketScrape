@@ -1,26 +1,34 @@
 {% extends "base.html" %}{% block content %}
-<h1>Schedule &amp; settings</h1>
-<form method="post" action="/settings" class="form">
+{% macro check(name, on, label, hint='') %}<label class="line"><span><b>{{ label }}</b>{% if hint %}<span class="soft">{{ hint }}</span>{% endif %}</span><input class="switch" type="checkbox" role="switch" name="{{ name }}" {{ 'checked' if on }}></label>{% endmacro %}
+<div class="narrow">
+<div class="top"><h1>Settings</h1></div>
+<form method="post" action="/settings" data-top>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>Schedule</h2>
-  <label><input type="checkbox" name="schedule_enabled" {{ 'checked' if settings.schedule.enabled }}> Run on a schedule</label>
-  <div class="row">
-    <label>Every (hours) <input name="every_hours" inputmode="numeric" value="{{ settings.schedule.every_hours }}"></label>
-    <label>From (hour) <input name="start_hour" inputmode="numeric" value="{{ settings.schedule.start_hour }}"></label>
-    <label>Until (hour) <input name="end_hour" inputmode="numeric" value="{{ settings.schedule.end_hour }}"></label>
-  </div>
-  <fieldset><legend>Groups on the schedule</legend>
-    {% for g in groups %}<label><input type="checkbox" name="sched_groups" value="{{ g }}" {{ 'checked' if g in settings.schedule.groups }}> {{ g }}</label>{% endfor %}
-  </fieldset>
-  <label>Minimum minutes between runs <input name="min_gap_minutes" inputmode="numeric" value="{{ settings.min_gap_minutes }}"></label>
-  <h2>Notifications</h2>
-  <label><input type="checkbox" name="notify_enabled" {{ 'checked' if settings.notify.enabled }}> Alerts on</label>
-  <label><input type="checkbox" name="phone" {{ 'checked' if settings.notify.phone }}> Phone (ntfy)</label>
-  <label><input type="checkbox" name="windows" {{ 'checked' if settings.notify.windows }}> PC pop-ups</label>
-  <label>ntfy topic <input name="ntfy_topic" value="{{ settings.notify.ntfy_topic }}"></label>
-  <label>Max alerts per run <input name="max_per_run" inputmode="numeric" value="{{ settings.notify.max_per_run }}"></label>
-  <h2>Areas</h2>
-  {% for a in all_areas %}<label><input type="checkbox" name="areas" value="{{ a }}" {{ 'checked' if a in settings.locations }}> {{ area_names[a] }}</label>{% endfor %}
-  <button class="big">Save settings</button>
+  <section class="panel"><h2>Schedule</h2><p class="hint">Your PC has to be on and awake.</p>
+    {{ check('schedule_enabled', settings.schedule.enabled, 'Run on a schedule') }}
+    <div class="trio">
+      <label class="field"><span>Every</span><select name="every_hours">{% for h in range(1, 25) %}<option value="{{ h }}" {{ 'selected' if h == settings.schedule.every_hours }}>{{ h }} hour{{ '' if h == 1 else 's' }}</option>{% endfor %}</select></label>
+      <label class="field"><span>From</span><select name="start_hour">{% for h in range(0, 24) %}<option value="{{ h }}" {{ 'selected' if h == settings.schedule.start_hour }}>{{ clock(h) }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Until</span><select name="end_hour">{% for h in range(1, 25) %}<option value="{{ h }}" {{ 'selected' if h == settings.schedule.end_hour }}>{{ clock(h) }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="field" role="group" aria-label="Groups to run"><span>Groups to run</span>
+      <div class="pills">{% for g in groups %}<label class="pill"><input type="checkbox" name="sched_groups" value="{{ g }}" {{ 'checked' if g in settings.schedule.groups }}>{{ g }}</label>{% endfor %}</div></div>
+    <label class="field"><span>Shortest gap between runs, in minutes</span><input name="min_gap_minutes" inputmode="numeric" value="{{ settings.min_gap_minutes }}">
+      <small>Runs too close together get limited by Facebook.</small></label>
+  </section>
+  <section class="panel"><h2>Alerts</h2><p class="hint">Sent when a run finds a new listing.</p>
+    {{ check('notify_enabled', settings.notify.enabled, 'Send alerts') }}
+    {{ check('phone', settings.notify.phone, 'Phone', 'Through the free ntfy app') }}
+    {{ check('windows', settings.notify.windows, 'This PC') }}
+    <label class="field"><span>ntfy topic</span><input name="ntfy_topic" autocomplete="off" autocapitalize="off" value="{{ settings.notify.ntfy_topic }}">
+      <small>Subscribe to this in the ntfy app. Keep it private: anyone who has it can read your alerts.</small></label>
+    <label class="field"><span>Most alerts per run</span><input name="max_per_run" inputmode="numeric" value="{{ settings.notify.max_per_run }}">
+      <small>If a run finds more than this, you get one summary instead.</small></label>
+  </section>
+  <section class="panel"><h2>Areas</h2><p class="hint">Every search runs once in each area.</p>
+    <div class="pills" role="group" aria-label="Areas">{% for a in all_areas %}<label class="pill"><input type="checkbox" name="areas" value="{{ a }}" {{ 'checked' if a in settings.locations }}>{{ area_names[a] }}</label>{% endfor %}</div>
+  </section>
+  <div class="actions save"><button class="btn primary">Save settings</button></div>
 </form>
+</div>
 {% endblock %}

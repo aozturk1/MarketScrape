@@ -1,10 +1,18 @@
-{% extends "base.html" %}{% block content %}
-<h1>Run {{ run.id }}</h1>
-<section class="card">
-  <p>Started {{ run.started }} &middot; finished {{ run.finished or '-' }}</p>
-  <p>Trigger: {{ run.trigger }} &middot; groups: {{ run.groups|join(', ') }}</p>
-  <p>Status: <b>{{ run.status }}</b> &middot; {{ run.pages }} pages &middot; {{ run.cut_short }} cut short &middot; {{ run.new }} new</p>
-  {% if run.seconds %}<p>Time: searching {{ '%.0f'|format(run.seconds.searching or 0) }}s, reading posts {{ '%.0f'|format(run.seconds.reading or 0) }}s</p>{% endif %}
-  {% if run.error %}<pre class="error">{{ run.error }}</pre>{% endif %}
+{% extends "base.html" %}{% from "_parts.html" import status %}{% block content %}
+<div class="narrow">
+<div class="top"><h1>{{ when(run.started) }}</h1><a href="/runs">All runs</a></div>
+{% if run.status == 'limited' %}<p class="note">Facebook stopped loading results partway, so this run may have missed posts. Leaving more time between runs helps.</p>{% endif %}
+<section class="panel">
+  <dl class="facts">
+    <dt>Result</dt><dd>{{ status(run) }}</dd>
+    <dt>New listings</dt><dd>{{ run.new or 0 }}</dd>
+    <dt>Groups</dt><dd>{{ run.groups|join(', ') }}</dd>
+    <dt>Started</dt><dd>{{ 'On the schedule' if run.trigger == 'schedule' else 'By you' }}</dd>
+    <dt>Finished</dt><dd>{{ when(run.finished) or 'Not finished' }}</dd>
+    <dt>Search pages</dt><dd>{{ run.pages or 0 }}{% if run.cut_short %}, {{ run.cut_short }} cut short{% endif %}</dd>
+    {% if run.seconds %}<dt>Time</dt><dd>{{ '%.0f'|format(run.seconds.searching or 0) }} seconds searching, {{ '%.0f'|format(run.seconds.reading or 0) }} reading posts</dd>{% endif %}
+  </dl>
 </section>
+{% if run.error %}<section class="panel"><h2>What went wrong</h2><pre class="error">{{ run.error }}</pre></section>{% endif %}
+</div>
 {% endblock %}

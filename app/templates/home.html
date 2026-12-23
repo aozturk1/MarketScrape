@@ -1,37 +1,54 @@
-{% extends "base.html" %}{% block content %}
-<h1>MarketScrape</h1>
-<section class="card">
+{% extends "base.html" %}{% from "_parts.html" import car, toggle %}{% block content %}
+<div class="top"><h1>Home</h1></div>
+<section class="panel check">
+  <div>
   {% if running %}
-    <p><b>Running:</b> <span id="stage">{{ progress.stage }}</span> <span id="count">{{ progress.done }}/{{ progress.total }}</span></p>
-    <script>setInterval(async()=>{const s=await (await fetch('/status.json')).json();
-      if(!s.running){location.reload();return}
-      document.getElementById('stage').textContent=s.progress.stage;
-      document.getElementById('count').textContent=s.progress.done+'/'+s.progress.total},3000)</script>
-  {% elif last %}
-    <p><b>Last run:</b> {{ last.started[:16].replace('T', ' ') }} &middot; {{ last.status }}
-      {% if last.status == 'limited' %}<span class="warn">Facebook limited this run</span>{% endif %}
-      &middot; {{ last.new }} new</p>
-  {% else %}<p>No runs yet.</p>{% endif %}
-  <p><b>Next scheduled run:</b> {{ next.strftime('%a %I:%M %p') if next else 'schedule off' }}</p>
-  {% if confirm_groups %}
-  <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="1">
-    {% for g in confirm_groups %}<input type="hidden" name="groups" value="{{ g }}">{% endfor %}
-    <button class="big">Run anyway</button></form>
+    <p class="now" id="stage">Checking Marketplace</p>
+    <p class="soft" id="count">This takes a few minutes. You can leave this page.</p>
+    <div class="bar"><i id="fill"></i></div>
+    <script>
+    (() => {
+      const names = {"starting": "Starting", "searching": "Searching Marketplace", "reading posts": "Reading new posts"};
+      const show = p => {
+        document.getElementById("stage").textContent = names[p.stage] || "Checking Marketplace";
+        if (p.total) document.getElementById("count").textContent = p.done + " of " + p.total + (p.stage === "searching" ? " search pages" : " posts");
+        document.getElementById("fill").style.width = (p.total ? 100 * p.done / p.total : 0) + "%";
+      };
+      show({{ progress|tojson }});
+      setInterval(async () => {
+        try { const s = await (await fetch("/status.json")).json(); s.running ? show(s.progress) : location.reload(); }
+        catch (e) { /* app restarting or phone offline: try again next time */ }
+      }, 3000);
+    })();
+    </script>
   {% else %}
-  <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="chips">{% for g in groups %}<label><input type="checkbox" name="groups" value="{{ g }}" {{ 'checked' if g in settings.default_groups }}> {{ g }}</label>{% endfor %}</div>
-    <button class="big" {{ 'disabled' if running }}>Run now</button></form>
+    {% if last %}
+    <p class="now">Last checked {{ when(last.started)|replace('Today', 'today')|replace('Yesterday', 'yesterday') }}</p>
+    <p class="soft">{% if last.status == 'limited' %}<span class="warn">Facebook limited this check, so some posts may be missing.</span>
+      {% elif last.status == 'failed' %}<a class="bad" href="/runs/{{ last.id }}">The check failed. See what went wrong.</a>
+      {% elif last.new %}Found {{ last.new }} new listing{{ '' if last.new == 1 else 's' }}.{% else %}No new listings.{% endif %}</p>
+    {% else %}<p class="now">Not checked yet</p><p class="soft">Pick what to look for, then run a check.</p>{% endif %}
+    {% if confirm_groups %}
+    <form method="post" action="/run" class="actions" style="margin-top:14px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="1">
+      {% for g in confirm_groups %}<input type="hidden" name="groups" value="{{ g }}">{% endfor %}
+      <button class="btn primary">Run anyway</button><a class="btn" href="/">Cancel</a></form>
+    {% else %}
+    <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="pills" role="group" aria-label="Groups to check">{% for g in groups %}<label class="pill"><input type="checkbox" name="groups" value="{{ g }}" {{ 'checked' if g in settings.default_groups }}>{{ g }}</label>{% endfor %}</div>
+      <button class="btn primary">Run now</button></form>
+    {% endif %}
   {% endif %}
-  <div class="row">
-    <form method="post" action="/toggle/schedule"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <button>Schedule: {{ 'on' if settings.schedule.enabled else 'off' }}</button></form>
-    <form method="post" action="/toggle/notify"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <button>Alerts: {{ 'on' if settings.notify.enabled else 'off' }}</button></form>
+  </div>
+  <div class="side">
+    <div class="line"><div><b>Scheduled runs</b><span class="soft">{{ 'Next: ' ~ when(next) if next else 'Off' }}</span></div>
+      {{ toggle('/toggle/schedule', settings.schedule.enabled, 'Scheduled runs', csrf) }}</div>
+    <div class="line"><div><b>Alerts for new listings</b><span class="soft">
+      {%- set to = (['phone'] if settings.notify.phone else []) + (['PC'] if settings.notify.windows else []) -%}
+      {{ 'Off' if not settings.notify.enabled else 'Sent to your ' ~ to|join(' and ') if to else 'No device chosen in Settings' }}</span></div>
+      {{ toggle('/toggle/notify', settings.notify.enabled, 'Alerts for new listings', csrf) }}</div>
   </div>
 </section>
-<h2>Newest finds</h2>
-{% for l in new %}
-  <a class="item" href="{{ l.url }}" target="_blank" rel="noopener"><b>${{ '{:,}'.format(l.price) }}</b> {{ l.title }}
-  <small>{{ '{:,} mi'.format(l.mileage) if l.mileage is not none else '' }} &middot; {{ l.location }} &middot; {{ age_text(l.listed_days) }}</small></a>
-{% else %}<p class="muted">Nothing new right now.</p>{% endfor %}
+<div class="section"><h2>New listings</h2><a href="/results">See all results</a></div>
+{% if new %}<div class="grid">{% for l in new %}{{ car(l) }}{% endfor %}</div>
+{% else %}<div class="empty"><b>Nothing new right now</b>New matches show up here after each run.</div>{% endif %}
 {% endblock %}

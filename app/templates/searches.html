@@ -1,19 +1,18 @@
-{% extends "base.html" %}{% block content %}
-<h1>Searches</h1>
-<p><a class="button" href="/searches/new">+ Add search</a></p>
+{% extends "base.html" %}{% from "_parts.html" import toggle %}{% block content %}
+<div class="narrow">
+<div class="top"><h1>Searches</h1><a class="btn primary" href="/searches/new">Add search</a></div>
 {% for name, g in by_group.items() %}
-<section class="card">
-  <div class="row"><h2>{{ name }}</h2>
-    <form method="post" action="/groups/{{ name|urlencode }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <button>{{ 'On' if g.group.enabled else 'Off' }}</button></form></div>
+<section class="panel{{ '' if g.group.enabled else ' off' }}">
+  <div class="line"><div class="go"><h2>{{ name }}</h2><span class="soft">
+    {{- 'Off' if not g.group.enabled else 'Runs on the schedule' if name in settings.schedule.groups and settings.schedule.enabled else 'Only runs when you start it' }}</span></div>
+    {{ toggle('/groups/' ~ name|urlencode ~ '/toggle', g.group.enabled, name ~ ' group', csrf) }}</div>
   {% for s in g.searches %}
-  <div class="row">
-    <a href="/searches/{{ s.id }}">{{ s.name }}</a>
-    <small>{{ '$' ~ '{:,}'.format(s.max_price) if s.max_price else 'no cap' }} &middot; {{ '{:,}'.format(s.max_mileage) ~ ' mi' if s.max_mileage else 'any miles' }}</small>
-    <form method="post" action="/searches/{{ s.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <button>{{ 'On' if s.enabled else 'Off' }}</button></form>
+  <div class="line{{ '' if s.enabled else ' off' }}">
+    <a class="go" href="/searches/{{ s.id }}"><b>{{ nice_name(s.name) }}</b><span class="soft">{{ limits(s) }}</span></a>
+    {{ toggle('/searches/' ~ s.id ~ '/toggle', s.enabled, nice_name(s.name), csrf) }}
   </div>
   {% endfor %}
 </section>
-{% endfor %}
+{% else %}<div class="empty"><b>No searches yet</b>Add the first thing you want to watch for.</div>{% endfor %}
+</div>
 {% endblock %}

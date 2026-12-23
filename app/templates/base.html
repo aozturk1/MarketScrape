@@ -1,23 +1,33 @@
-<!doctype html>
+{% from "_parts.html" import icon %}<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#242526" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon.svg">
 <link rel="apple-touch-icon" href="/static/icon.svg">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v={{ css_version }}">
 <title>MarketScrape</title>
 </head><body>
+<svg style="display:none">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5a2 2 0 0 1 2-1h8a2 2 0 0 1 2 1l2 5v4zM4 12h16M6 16v2M18 16v2M7.5 14h.01M16.5 14h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+  <symbol id="i-runs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+</svg>
+<nav class="tabs" aria-label="Main">
+  <div class="brand"><img src="/static/icon.svg" alt="">MarketScrape</div>
+  {% for key, href, label, sym, pages in [('home', '/', 'Home', 'home', ['home']), ('results', '/results', 'Results', 'car', ['results']),
+      ('searches', '/searches', 'Searches', 'search', ['searches', 'search_form']), ('runs', '/runs', 'Runs', 'runs', ['runs', 'run_detail']),
+      ('settings', '/settings', 'Settings', 'settings', ['settings'])] %}
+  <a href="{{ href }}"{% if tab in pages %} class="on" aria-current="page"{% endif %}>{{ icon(sym) }}{{ label }}</a>
+  {% endfor %}
+</nav>
 <main>
-{% if message %}<p class="msg">{{ message }}</p>{% endif %}
+{% if message %}<p class="note" role="status">{{ message }}</p>{% endif %}
+{% if done %}<p class="note ok" role="status">{{ done }}</p>{% endif %}
 {% block content %}{% endblock %}
 </main>
-<nav class="tabs">
-  <a href="/" class="{{ 'on' if tab == 'home' }}">Home</a>
-  <a href="/results" class="{{ 'on' if tab == 'results' }}">Results</a>
-  <a href="/searches" class="{{ 'on' if tab in ('searches', 'search_form') }}">Searches</a>
-  <a href="/settings" class="{{ 'on' if tab == 'settings' }}">Settings</a>
-  <a href="/runs" class="{{ 'on' if tab in ('runs', 'run_detail') }}">Runs</a>
-</nav>
 <script>
 // Toggles reload the page; put the user back where they were instead of at the top.
 (() => {
@@ -25,7 +35,7 @@
   try {
     const y = sessionStorage.getItem(key);
     if (y !== null) { sessionStorage.removeItem(key); window.scrollTo(0, Number(y)); }
-    document.addEventListener("submit", () => sessionStorage.setItem(key, String(window.scrollY)));
+    document.addEventListener("submit", e => { if (!e.target.matches("[data-top]")) sessionStorage.setItem(key, String(window.scrollY)); });
   } catch (e) { /* storage blocked: plain reload */ }
 })();
 </script>

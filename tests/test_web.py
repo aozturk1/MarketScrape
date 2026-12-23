@@ -185,3 +185,35 @@ def test_menu_moves_to_top_on_wide_screens(env):
     _, _, client = env
     css = client.get("/static/app.css").text
     assert "@media (min-width:" in css and ".tabs{top:0" in css.replace(" ", "")
+
+
+def test_settings_say_they_were_saved(env):
+    st, _, client = env
+    form = {"csrf": token(client, "/settings"), "every_hours": "3", "start_hour": "8", "end_hour": "22",
+            "sched_groups": "4-door", "min_gap_minutes": "45", "areas": "phoenix", "max_per_run": "5"}
+    assert "Settings saved." in client.post("/settings", data=form).text
+    assert "Settings saved." not in client.get("/settings").text
+
+
+def test_home_shows_progress_while_running(env):
+    _, runner, client = env
+    runner.running, runner.progress = True, {"stage": "searching", "done": 17, "total": 40, "run_id": 1}
+    html = client.get("/").text
+    assert '"done": 17' in html and "Run now" not in html
+
+
+def test_listing_without_price_or_miles_still_renders(env, monkeypatch):
+    _, _, client = env
+    l = f.Listing(id="5", url="u", title="2024 <b>GR</b> Corolla", is_new=True)
+    monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: [l])
+    for path in ("/", "/results?group=4-door"):
+        html = client.get(path).text
+        assert "No price" in html and "Miles not listed" in html and "<b>GR</b>" not in html
+
+
+def test_switches_show_their_state(env):
+    st, _, client = env
+    sid = st.searches()[0].id
+    assert 'aria-checked="true" aria-label="GR Corolla"' in client.get("/searches").text
+    html = client.post(f"/searches/{sid}/toggle", data={"csrf": token(client, "/searches")}).text
+    assert 'aria-checked="false" aria-label="GR Corolla"' in html

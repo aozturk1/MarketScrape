@@ -1,3 +1,3 @@
 {"name": "MarketScrape", "short_name": "MarketScrape", "start_url": "/", "display": "standalone",
- "background_color": "#111111", "theme_color": "#111111",
+ "background_color": "#f0f2f5", "theme_color": "#ffffff",
  "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}]}

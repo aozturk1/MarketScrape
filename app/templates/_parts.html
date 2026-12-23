@@ -1,0 +1,24 @@
+{% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
+
+{% macro car(l) %}
+<a class="car" href="{{ l.url }}" target="_blank" rel="noopener">
+  <div class="photo">{{ icon('car') }}
+    {% if thumb(l) %}<img src="{{ thumb(l) }}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()">{% endif %}
+    {% if l.is_new %}<span class="tag">New</span>{% endif %}</div>
+  <div class="price">{{ '${:,}'.format(l.price) if l.price is not none else 'No price' }}{% if l.price is not none and l.original_price and l.original_price > l.price %} <s>${{ '{:,}'.format(l.original_price) }}</s>{% endif %}</div>
+  <div class="name">{{ l.title }}</div>
+  <div class="meta">{{ '{:,} miles'.format(l.mileage) if l.mileage is not none else 'Miles not listed' }}</div>
+  <div class="meta">{{ l.location }}</div>
+  <div class="meta">{{ age_text(l.listed_days)|capitalize }}</div>
+</a>
+{% endmacro %}
+
+{% macro toggle(action, on, label, csrf) %}
+<form method="post" action="{{ action }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" aria-label="{{ label }}"></button></form>
+{% endmacro %}
+
+{% macro status(r) %}
+{%- if r.status == 'ok' %}Complete{% elif r.status == 'limited' %}<span class="warn">Limited by Facebook</span>
+{%- elif r.status == 'failed' %}<span class="bad">Failed</span>{% else %}{{ r.status|capitalize }}{% endif -%}
+{% endmacro %}

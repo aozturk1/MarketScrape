@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import fbm_scraper
+from app.display import clock, limits, nice_name, when
 from app.models import Search, parse_form
 from app.scheduler import next_run
 from app.store import AREA_NAMES, Store
@@ -44,7 +45,9 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
     def thumb(l) -> str:
         """Saved photo (doesn't expire) if the engine downloaded one, else Facebook's link."""
         return f"/thumbs/{l.id}.jpg" if (fbm_scraper.THUMB_DIR / f"{l.id}.jpg").exists() else l.image
-    templates.env.globals.update(age_text=fbm_scraper.age_text, area_names=AREA_NAMES, thumb=thumb)
+    templates.env.globals.update(age_text=fbm_scraper.age_text, area_names=AREA_NAMES, thumb=thumb,
+                                 nice_name=nice_name, when=when, clock=clock, limits=limits,
+                                 css_version=int((HERE / "static" / "app.css").stat().st_mtime))
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     @app.middleware("http")
@@ -79,7 +82,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         new = []
         try:
             cfg = store.engine_config(st["default_groups"])
-            new = [l for l in fbm_scraper.saved_results(fbm_scraper.db(), cfg, cfg["search"]) if l.is_new][:10]
+            new = [l for l in fbm_scraper.saved_results(fbm_scraper.db(), cfg, cfg["search"]) if l.is_new][:12]
         except Exception:
             pass
         return {"last": store.last_run(), "next": next_run(datetime.now(), st["schedule"]), "settings": st,
@@ -138,7 +141,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
     @app.get("/searches", response_class=HTMLResponse)
     def searches(request: Request):
         by_group = {g["name"]: {"group": g, "searches": store.searches(g["name"])} for g in store.groups()}
-        return page(request, "searches.html", by_group=by_group)
+        return page(request, "searches.html", by_group=by_group, settings=store.settings())
 
     def form_page(request, s: Search, errors=(), status_code=200):
         return page(request, "search_form.html", s=s, errors=list(errors), groups=group_names(),
@@ -201,9 +204,9 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
 
     # ---------------- Settings
     @app.get("/settings", response_class=HTMLResponse)
-    def settings(request: Request):
+    def settings(request: Request, saved: int = 0):
         return page(request, "settings.html", settings=store.settings(), groups=group_names(),
-                    all_areas=list(AREA_NAMES))
+                    all_areas=list(AREA_NAMES), done="Settings saved." if saved else None)
 
     @app.post("/settings")
     async def save_settings(request: Request):
@@ -232,7 +235,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         if areas:
             store.set_setting("locations", areas)
         store.set_setting("min_gap_minutes", num("min_gap_minutes", 45, 0, 600))
-        return RedirectResponse("/settings", status_code=303)
+        return RedirectResponse("/settings?saved=1", status_code=303)
 
     # ---------------- Runs
     @app.get("/runs", response_class=HTMLResponse)
