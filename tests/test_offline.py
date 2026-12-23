@@ -246,7 +246,7 @@ def test_build_url_sorted_and_unsorted():
 
 # ---------------------------------------------------- config invariants ----
 
-CFG = tomllib.loads((ROOT / "config.toml").read_text())
+CFG = tomllib.loads((ROOT / "config.example.toml").read_text())
 
 
 def test_every_search_has_a_model_filter_and_caps():

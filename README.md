@@ -1,40 +1,94 @@
-# FB Marketplace scraper
+# MarketScrape
 
-Pulls Marketplace search results in your own logged-in Chrome profile and filters them locally,
-because FB's filters ignore half of what you set.
+A self-hosted Facebook Marketplace watcher for Windows. It searches on a schedule, applies the filters
+Facebook ignores (mileage, year, price, state, post age), and alerts your phone and PC to new matches.
 
-## Setup (one time)
+- **Web app** for your PC and phone: results, search editing, schedule, alerts and run history
+- **Real filtering**, including mileage read from the post's description
+- **Several areas and wordings per search**, merged with duplicates removed
+- **Alerts** through [ntfy](https://ntfy.sh) and Windows notifications
+- **Runs logged out**, so no Facebook account is involved
+- **Backs off** when Facebook says it's over the rate limit
+
+## Setup
+
+Needs Windows and Python 3.11+.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+Copy-Item config.example.toml config.toml
 ```
-pip install -r requirements.txt
-playwright install chromium
-python fbm_scraper.py --login      # log in to FB in the window that opens, then press Enter
+
+Edit `config.toml` with your areas, searches and a private `ntfy_topic`. It's ignored by git, because
+anyone who knows the topic can read your alerts.
+
+Then start the app and open http://localhost:8787:
+
+```powershell
+pythonw run_app.pyw
 ```
 
-## Run
-```
-python fbm_scraper.py                     # all searches in config.toml
-python fbm_scraper.py --search utility    # one search
-python fbm_scraper.py --new-only          # only listings not seen before
-python fbm_scraper.py --show-rejects      # see why each listing was dropped (tune filters)
-```
-Results: `output/latest.html` (photo grid, new listings first, then cheapest) and a timestamped CSV.
-`seen.db` tracks what you've already seen and flags price drops.
+To start it automatically at logon, run `.\install_app.ps1` in an administrator PowerShell. This adds a
+scheduled task named "Marketplace app" and a firewall rule that only lets Tailscale devices in.
 
-## Config
-Edit `config.toml`. Global `[filters]` apply to every search; a search's `[search.filters]` overrides
-a key entirely (including `exclude_any`, so repeat the global terms if you override it).
+### On your phone
 
-| filter | meaning |
+1. Install [Tailscale](https://tailscale.com/download) on the PC and phone, using the same account.
+2. On the PC, run `tailscale serve --bg 8787` and approve Serve on the page it links to.
+3. On the phone, open `https://<pc-name>.<tailnet>.ts.net` and add it to your home screen.
+
+The app has no password. It only accepts this PC and your Tailscale devices, so don't expose it to the internet.
+
+## Using the app
+
+| Page | What it does |
 |---|---|
-| min_price / max_price | price bounds (min_price kills the $1 bait listings) |
-| min_year / max_year | parsed from the title; `require_year = false` keeps titles without one |
-| max_mileage / min_mileage | parsed from the card; `require_mileage = true` drops cards with no miles shown |
-| include_any | title must contain at least one of these |
-| exclude_any | title/card text must contain none of these |
-| allowed_states | drops listings outside these states |
+| Home | Run now, last and next run, schedule and alert switches, newest finds |
+| Results | Listings per group, sorted by newest, price, miles or year |
+| Searches | Add, edit or delete searches; switch searches or groups on and off |
+| Settings | Schedule, alerts and areas |
+| Runs | History, marked ok, limited or failed |
 
-## Notes
-- Scraping is against FB's terms. Run it at a human pace (it already pauses between scrolls) and
-  don't run it every few minutes, or the account can get rate-limited or flagged. Use a throwaway
-  account if you're worried.
-- If cards stop parsing, FB changed its markup. Run with `--show-rejects` and look at the raw text.
+The app imports the config **once**, on first start. After that, change searches in the app: they live in
+`seen.db`, and `config.toml` is only used by the command line.
+
+A **limited** run means Facebook refused to load more results, so posts may be missing. Run less often or
+use fewer searches and areas.
+
+## Command line
+
+```powershell
+python fbm_scraper.py                     # default groups
+python fbm_scraper.py --group overland    # one group
+python fbm_scraper.py --search camry      # one search
+python fbm_scraper.py --new-only          # only listings not seen before
+python fbm_scraper.py --show-rejects      # why each listing was dropped
+python fbm_scraper.py --config examples/snowgear.toml
+```
+
+Results go to `output/latest.html` and a CSV. The filters are explained in the comments in
+[config.example.toml](config.example.toml).
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `fbm_scraper.py` | Search, parsing, filters, alerts and command line |
+| `app/` | FastAPI app: storage, runner, scheduler and pages |
+| `run_app.pyw`, `install_app.ps1` | Launcher and Windows installer |
+| `tests/` | Offline tests, plus optional live checks ([details](tests/README.md)) |
+| `docs/` | Design spec and build plan |
+
+## Tests
+
+```powershell
+python -m pytest tests -q
+```
+
+These run offline and never contact Facebook.
+
+## Please note
+
+Automated collection is against Facebook's terms. This is a personal project: keep runs infrequent and
+use it at your own risk. It isn't affiliated with Meta.

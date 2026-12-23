@@ -3,12 +3,11 @@
 Facebook Marketplace scraper with local filtering.
 
 FB's own filters (mileage, year, price, radius) are unreliable, so this pulls
-the raw search results in your own logged-in browser and filters them here.
+the raw search results in a logged-out browser and filters them here.
 
 Usage:
-    python fbm_scraper.py --login          # one time: log in to Facebook, then press Enter
-    python fbm_scraper.py                  # run every search in config.toml
-    python fbm_scraper.py --search utility # run just one search by name
+    python fbm_scraper.py                  # run the default groups in config.toml
+    python fbm_scraper.py --search camry   # run just one search by name
     python fbm_scraper.py --new-only       # report only listings not seen on a previous run
     python fbm_scraper.py --show           # watch the browser (runs hidden by default)
 """
@@ -38,6 +37,12 @@ THUMB_DIR = OUT_DIR / "thumbs"         # one saved photo per kept listing
 
 # Optional progress callback (stage, done, total) set by the app; the CLI leaves it None.
 PROGRESS = None
+
+
+def config_path() -> Path:
+    """Your own config.toml, or the example that ships with the project until you make one."""
+    own = ROOT / "config.toml"
+    return own if own.exists() else ROOT / "config.example.toml"
 
 
 def report(stage: str, done: int, total: int) -> None:
@@ -1138,7 +1143,7 @@ def saved_results(con, cfg: dict, searches: list[dict]) -> list[Listing]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default=str(ROOT / "config.toml"))
+    ap.add_argument("--config", default=str(config_path()))
     ap.add_argument("--login", action="store_true", help="open FB so you can log in once")
     ap.add_argument("--search", help="run only these searches (comma-separated names)")
     ap.add_argument("--group", help='run only these groups, e.g. "toyota daily", 4-door, coupes')

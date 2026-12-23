@@ -83,7 +83,7 @@ def main():
     ap.add_argument("--pause", type=float, default=None, help="override seconds between batches")
     args = ap.parse_args()
 
-    cfg = tomllib.loads((ROOT / "config.toml").read_text())
+    cfg = tomllib.loads(f.config_path().read_text())
     if args.max_tabs:
         cfg["max_tabs"] = args.max_tabs
     if args.pause is not None:

@@ -71,7 +71,7 @@ def test_second_pass_merges_new_cards(monkeypatch):
 
 def test_config_runs_everything_in_one_batch():
     import tomllib
-    cfg = tomllib.loads((ROOT / "config.toml").read_text())
+    cfg = tomllib.loads((ROOT / "config.example.toml").read_text())
     pages = sum(len(s.get("queries") or [s["query"]]) for s in cfg["search"]
                 if s.get("group") in cfg["default_groups"]) * len(cfg["locations"])
     assert cfg["max_tabs"] >= pages, f"{pages} pages would need more than one batch"

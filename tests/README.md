@@ -3,7 +3,7 @@
 ## Run the tests
 
 ```
-python -m pytest tests -q                         # offline: 68 tests, ~0.1 s, no Facebook
+python -m pytest tests -q                         # offline: no Facebook, a few seconds
 python tests/live_check.py --runs 2 --gap 120     # live: coverage + consistency + speed, writes tests/reports/live-*.json
 $env:FBM_LIVE=1; python -m pytest tests/test_live.py -s     # live, as pass/fail tests (PowerShell)
 ```
@@ -28,6 +28,9 @@ There is no complete list from Facebook to compare against, so the union of all 
 | **1 batch (current default)** | **40 s** | **0** | **23** | **4** | 2 |
 | union of all runs (reference) | | | 23 | 4 | 3 |
 
+Later finding (2026-12-22): when a page is cut short, Facebook has answered "Rate limit exceeded".
+The scraper now stops scrolling at the first one and skips the redo.
+
 Findings:
 1. **One batch is 3x faster** (40 s vs ~125 s). The limit is triggered by back-to-back
    *sessions*, not by how many pages load at once.
@@ -45,5 +48,4 @@ Findings:
    by loading pages. Reading Facebook's data feed directly could be faster, but sending our own
    requests to it was blocked by Claude Code's safety check as unauthorized access, so it isn't used.
 
-Raw numbers: `tests/reports/live-20261218-0211.json` (old setup), `live-20261218-0217.json`
-(one batch), `bands-*.json` (price-band experiment).
+Raw reports are written to `tests/reports/` (not committed).

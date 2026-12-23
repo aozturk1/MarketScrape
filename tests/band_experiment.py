@@ -18,7 +18,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--max-tabs", type=int, default=48)
 ap.add_argument("--models", default="gr-corolla,integra-type-s")
 args = ap.parse_args()
-cfg = tomllib.loads((ROOT / "config.toml").read_text())
+cfg = tomllib.loads(f.config_path().read_text())
 S = {s["name"]: s for s in cfg["search"]}
 models = args.models.split(",")
 urls = {}

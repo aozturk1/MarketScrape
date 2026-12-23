@@ -1,4 +1,4 @@
-"""Start the Marketplace Watcher app: import config once, start the scheduler, serve on :8787.
+"""Start the MarketScrape app: import config once, start the scheduler, serve on :8787.
 Run hidden at logon (install_app.ps1) or by hand: pythonw run_app.pyw   (logs: logs/app.log)"""
 import sys
 from pathlib import Path
@@ -18,8 +18,8 @@ from app.store import Store  # noqa: E402
 from app.web import create_app  # noqa: E402
 
 store = Store(fbm_scraper.DB_PATH)
-if store.import_config_once(ROOT / "config.toml"):
-    print("imported config.toml into the app database")
+if store.import_config_once(fbm_scraper.config_path()):
+    print("imported the config into the app database")
 n = store.recover_interrupted_runs()
 if n:
     print(f"marked {n} interrupted run(s) as failed")

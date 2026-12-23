@@ -39,7 +39,7 @@ def host_allowed(host_header: str | None) -> bool:
 
 
 def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
-    app = FastAPI(title="Marketplace Watcher", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="MarketScrape", docs_url=None, redoc_url=None, openapi_url=None)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     def thumb(l) -> str:
         """Saved photo (doesn't expire) if the engine downloaded one, else Facebook's link."""

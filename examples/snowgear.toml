@@ -1,5 +1,5 @@
 # One-time search: men's snowboard outerwear (jacket + pants), <= $100 each.
-#   python fbm_scraper.py --config config_snowgear.toml
+#   python fbm_scraper.py --config examples/snowgear.toml
 # Phoenix metro only (pickup range); allowed_cities below drops anything farther.
 locations = ["phoenix"]
 max_scrolls = 25

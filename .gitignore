@@ -8,3 +8,6 @@ logs/
 tests/reports/
 *.pyc
 seen.db-*
+
+# personal settings (your searches and private alert topic)
+config.toml

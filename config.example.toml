@@ -1,3 +1,5 @@
+# Example settings. Copy to config.toml and edit that; config.toml is never committed.
+
 # Marketplace city pages to search, each one covering roughly its metro area.
 # FB ignores a radius in the URL, so wider coverage = more cities. Every search runs once per
 # city and duplicates are merged. (Slugs like "flagstaff" or "yuma" aren't recognised by FB;
@@ -59,7 +61,7 @@ exclude_any = []
 enabled = true
 phone = true
 windows = true
-ntfy_topic = ""
+ntfy_topic = ""          # pick a long random name, e.g. "cars-x7k2m9q4"; empty = no phone alerts
 max_per_run = 5          # more new listings than this in one run -> one summary alert
 
 [[search]]
