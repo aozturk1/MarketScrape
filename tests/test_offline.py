@@ -257,7 +257,26 @@ def test_every_search_has_a_model_filter_and_caps():
             assert fl.get("max_mileage") == 149000 and fl.get("max_price") == 15000
             continue
         assert fl.get("max_mileage") == 79000, s["name"]            # "do all cars 79k max miles"
+        if s.get("group") == "4-door":                              # "starting price 10k and 50k max"
+            assert (fl.get("min_price"), fl.get("max_price")) == (10000, 50000), s["name"]
+            continue
         assert fl.get("max_price", 0) <= 45000, s["name"]           # "max cap everything at 45k"
+
+
+def test_4_door_words_pick_the_right_cars():
+    own = {s["name"]: s["filters"] for s in CFG["search"] if s.get("group") == "4-door"}
+
+    def ok(search, title):
+        lst = f.parse_card("1", "", f"$30,000\n{title}\nPhoenix, AZ", "")
+        lst.mileage = 50000
+        return f.check(lst, own[search]) is None
+
+    assert ok("golf-r", "2018 Volkswagen golf r 4Motion") and not ok("golf-r", "2018 Volkswagen golf R-Line")
+    assert not ok("golf-r", "2018 Volkswagen golf GTI")
+    assert ok("focus-rs", "2017 Ford focus RS") and not ok("focus-rs", "2017 Ford focus ST")
+    assert ok("bmw-m3", "2018 BMW m3 Sedan 4D") and not ok("bmw-m3", "2011 BMW m3 Coupe 2D")
+    assert not ok("bmw-m3", "2018 BMW m340i")
+    assert ok("BMW 340i", "2018 BMW 3 series 340i Sedan 4D") and not ok("BMW 340i", "2018 BMW 330i")
 
 
 def test_url_price_matches_filter_price():

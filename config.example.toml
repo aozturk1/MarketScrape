@@ -22,7 +22,7 @@ max_scrolls = 15
 keep_days = 14
 
 # Search pages open at once (more = faster, but busier-looking to FB).
-max_tabs = 64                  # all search pages in one go: tested 40 pages in 40 s, none cut short
+max_tabs = 64                  # tested 40 pages in one go in 40 s, none cut short; more than 64 run as two batches
                                # (3 batches with cool-downs took ~125 s)
 
 # Seconds to wait between batches of tabs; without it every other batch came back limited.
@@ -125,7 +125,7 @@ url_params = { minPrice = 10000, maxPrice = 20000 }
   max_mileage = 79000
   include_any = ["tacoma"]
 
-# ---- 2. 4-door one-car solutions: $10k-$50k, 60k miles
+# ---- 2. 4-door one-car solutions: $10k-$50k, 79k miles
 [[search]]
 name = "gr-corolla"
 group = "4-door"
@@ -133,10 +133,10 @@ query = "toyota gr corolla"
 queries = ["toyota gr corolla", "gr corolla", "corolla gr"]   # FB misses some posts per wording
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 5000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 50000 }
   [search.filters]
-  min_price = 5000
-  max_price = 45000
+  min_price = 10000
+  max_price = 50000
   max_mileage = 79000
   include_any = ["gr corolla"]
 
@@ -146,10 +146,10 @@ group = "4-door"
 query = "honda civic type r"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 5000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 50000 }
   [search.filters]
-  min_price = 5000
-  max_price = 45000
+  min_price = 10000
+  max_price = 50000
   max_mileage = 79000
   min_year = 2023              # FL5 generation only (the FK8 ended in 2021)
   include_any = ["type r", "type-r", "typer", "fl5"]
@@ -160,13 +160,67 @@ group = "4-door"
 query = "acura integra type s"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 5000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 50000 }
   [search.filters]
-  min_price = 5000
-  max_price = 45000
+  min_price = 10000
+  max_price = 50000
   max_mileage = 79000
   min_year = 2023              # current Integra (Type S from 2024)
   include_any = ["integra type s", "integra type-s", "integra types"]
+
+[[search]]
+name = "golf-r"
+group = "4-door"
+query = "volkswagen golf r"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 50000 }
+  [search.filters]
+  min_price = 10000
+  max_price = 50000
+  max_mileage = 79000
+  include_any = ["golf r", "golf-r"]
+  exclude_any = ["golf r-line", "golf r line", "golf rline"]
+
+[[search]]
+name = "focus-rs"
+group = "4-door"
+query = "ford focus rs"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 50000 }
+  [search.filters]
+  min_price = 10000
+  max_price = 50000
+  max_mileage = 79000
+  include_any = ["focus rs", "focus-rs"]
+
+[[search]]
+name = "bmw-m3"
+group = "4-door"
+query = "bmw m3"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 50000 }
+  [search.filters]
+  min_price = 10000
+  max_price = 50000
+  max_mileage = 79000
+  include_any = ["m3"]
+  exclude_any = ["coupe", "convertible", "mazda"]   # sedans only
+
+[[search]]
+name = "BMW 340i"
+group = "4-door"
+query = "bmw 340i"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 10000, maxPrice = 50000 }
+  [search.filters]
+  min_price = 10000
+  max_price = 50000
+  max_mileage = 79000
+  include_any = ["340i"]
 
 # ---- 3. 2-door coupes: under $50k, 60k miles
 [[search]]
