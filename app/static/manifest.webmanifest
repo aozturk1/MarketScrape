@@ -1,3 +1,6 @@
-{"name": "MarketScrape", "short_name": "MarketScrape", "start_url": "/", "display": "standalone",
+{"name": "MarketScrape", "short_name": "MScrape", "id": "/", "start_url": "/", "display": "standalone",
  "background_color": "#f0f2f5", "theme_color": "#ffffff",
- "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
+ "icons": [{"src": "/static/icon.svg?v=2", "sizes": "any", "type": "image/svg+xml"},
+           {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+           {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+           {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}

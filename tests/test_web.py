@@ -263,3 +263,14 @@ def test_starting_a_run_goes_to_its_progress(env):
     _, _, client = env
     r = client.post("/run", data={"csrf": token(client), "groups": "4-door"}, follow_redirects=False)
     assert r.headers["location"] == "/settings"
+
+
+def test_home_screen_icon_and_name(env):
+    _, _, client = env
+    m = client.get("/manifest.webmanifest").json()
+    assert (m["name"], m["short_name"]) == ("MarketScrape", "MScrape")
+    html = client.get("/").text
+    assert 'name="apple-mobile-web-app-title" content="MScrape"' in html
+    apple = re.search(r'rel="apple-touch-icon" href="([^"]+)"', html).group(1)      # iPhones ignore SVG icons
+    for url in [apple] + [i["src"] for i in m["icons"] if i["type"] == "image/png"]:
+        assert client.get(url).content.startswith(b"\x89PNG"), url
