@@ -292,3 +292,33 @@ def test_default_group_is_4_door():
 def test_no_general_word_filters():
     # user: "only filter by money, miles and make/model"
     assert CFG["filters"]["exclude_any"] == []
+
+
+def test_dedupe_exact_miles_is_the_same_car():
+    def car(i, year, title, price, miles):
+        l = L(i, f"{year} {title}", price, miles)
+        l.year = year
+        return l
+
+    golf = [car("1", 2024, "Volkswagen golf R Hatchback 4D", 41596, 27314),
+            car("2", 2024, "523665818157652 volkswagen golf r Hatchback Sedan 4D", 40399, 27314),
+            car("3", 2024, "Volkswagen golf r 2.0t 4motion hatchback", 40484, 27314),
+            car("4", 2024, "Volkswagen golf r 2.0T", 40997, 27314)]
+    golf[1].is_new = True
+    out = f.dedupe(golf)
+    assert len(out) == 1 and out[0].price == 40399 and "posted 4×" in out[0].flags
+    assert not out[0].is_new                                     # a repost is not a new car
+    # one seller typed the wrong year
+    assert len(f.dedupe([car("1", 2024, "BMW 330i Sedan 4D", 32900, 30161), car("2", 2023, "BMW 330i", 32900, 30161)])) == 1
+    # round miles are guesses, and new cars all have a few hundred: not enough on their own
+    assert len(f.dedupe([car("1", 2018, "BMW M3", 36900, 55000), car("2", 2018, "BMW m3 executive", 47988, 55000)])) == 2
+    assert len(f.dedupe([car("1", 2026, "Honda civic type r", 49145, 312), car("2", 2026, "Honda civic type r Sedan", 52000, 312)])) == 2
+    # same miles by chance: another year and another price
+    assert len(f.dedupe([car("1", 2016, "BMW M3", 36900, 55123), car("2", 2018, "BMW M3 Sedan", 47988, 55123)])) == 2
+
+
+def test_dedupe_equal_prices_keep_the_most_recent_post():
+    out = f.dedupe([L("old", "2024 Volkswagen golf r", 40399, 27314, listed_days=8),
+                    L("recent", "2024 Volkswagen golf R 4D", 40399, 27314, listed_days=1),
+                    L("dearer", "2024 Volkswagen golf r 2.0T", 41000, 27314, listed_days=0)])
+    assert [l.id for l in out] == ["recent"]

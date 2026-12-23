@@ -752,17 +752,29 @@ def mark_seen(con, listings: list[Listing]):
 
 def dedupe(listings: list[Listing]) -> list[Listing]:
     """Collapse the same car posted several times (dealers repost with new IDs/prices).
-    Same year + title + mileage = same car; without mileage, same title + price.
-    Keeps the cheapest copy, preferring one seen on this run with a photo."""
+    Same year + exact mileage (27,314) = same car, whatever the title or price. Round mileage
+    (55,000) is often a guess, so it also needs the same title or price; without mileage, same
+    title + price.
+    Keeps the cheapest copy; on a tie, one seen on this run, then the most recent post."""
     def by_title(l):
         title = re.sub(r"\W+", " ", l.title.lower()).strip()
         return (l.search, l.year, title, l.mileage) if l.mileage is not None \
             else (l.search, l.year, title, "price", l.price)
 
     def by_miles_and_price(l):           # same car reposted under a reworded title
-        return (l.search, l.year, l.mileage, l.price) if l.mileage is not None else id(l)
+        if l.mileage is None:
+            return id(l)
+        return (l.search, None if exact(l) else l.year, l.mileage, l.price)
 
-    return _collapse(_collapse(listings, by_title), by_miles_and_price)
+    def exact(l):                        # nearly new cars often share a mileage, so they don't count
+        return l.mileage is not None and l.mileage >= 1000 and l.mileage % 100 != 0
+
+    def by_exact_miles(l):
+        return (l.search, l.year, l.mileage) if exact(l) else id(l)
+
+    for key in (by_title, by_miles_and_price, by_exact_miles):
+        listings = _collapse(listings, key)
+    return listings
 
 
 def _collapse(listings: list[Listing], key) -> list[Listing]:
@@ -774,6 +786,7 @@ def _collapse(listings: list[Listing], key) -> list[Listing]:
         best = min(dupes, key=lambda l: (
             l.price if l.price is not None else 10**9,
             any(f.startswith("last seen") for f in l.flags),
+            l.listed_days if l.listed_days is not None else 10**6,
             not l.image))
         if len(dupes) > 1:
             def copies(l):               # a listing may already stand for several posts
