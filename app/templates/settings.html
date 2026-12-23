@@ -2,9 +2,47 @@
 {% macro check(name, on, label, hint='') %}<label class="line"><span><b>{{ label }}</b>{% if hint %}<span class="soft">{{ hint }}</span>{% endif %}</span><input class="switch" type="checkbox" role="switch" name="{{ name }}" {{ 'checked' if on }}></label>{% endmacro %}
 <div class="narrow">
 <div class="top"><h1>Settings</h1></div>
-<form method="post" action="/settings" data-top>
+<section class="panel check">
+  {% if running %}
+    <p class="now" id="stage">Checking Marketplace</p>
+    <p class="soft" id="count">This takes a few minutes. You can leave this page.</p>
+    <div class="bar"><i id="fill"></i></div>
+    <script>
+    (() => {
+      const names = {"starting": "Starting", "searching": "Searching Marketplace", "reading posts": "Reading new posts"};
+      const show = p => {
+        document.getElementById("stage").textContent = names[p.stage] || "Checking Marketplace";
+        if (p.total) document.getElementById("count").textContent = p.done + " of " + p.total + (p.stage === "searching" ? " search pages" : " posts");
+        document.getElementById("fill").style.width = (p.total ? 100 * p.done / p.total : 0) + "%";
+      };
+      show({{ progress|tojson }});
+      setInterval(async () => {
+        try { const s = await (await fetch("/status.json")).json(); s.running ? show(s.progress) : location.href = "/settings"; }
+        catch (e) { /* app restarting or phone offline: try again next time */ }
+      }, 3000);
+    })();
+    </script>
+  {% else %}
+    {% if last %}
+    <p class="now">Last checked {{ when(last.started)|replace('Today', 'today')|replace('Yesterday', 'yesterday') }}</p>
+    <p class="soft">{% if last.status == 'limited' %}<span class="warn">Facebook limited this check, so some posts may be missing.</span>
+      {% elif last.status == 'failed' %}<a class="bad" href="/runs/{{ last.id }}">The check failed. See what went wrong.</a>
+      {% elif last.new %}Found {{ last.new }} new listing{{ '' if last.new == 1 else 's' }}.{% else %}No new listings.{% endif %}</p>
+    {% else %}<p class="now">Not checked yet</p><p class="soft">Pick what to look for, then run a check.</p>{% endif %}
+    {% if confirm_groups %}
+    <form method="post" action="/run" class="actions" style="margin-top:14px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="1">
+      {% for g in confirm_groups %}<input type="hidden" name="groups" value="{{ g }}">{% endfor %}
+      <button class="btn primary">Run anyway</button><a class="btn" href="/settings">Cancel</a></form>
+    {% else %}
+    <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="pills" role="group" aria-label="Groups to check">{% for g in groups %}<label class="pill"><input type="checkbox" name="groups" value="{{ g }}" {{ 'checked' if g in settings.default_groups }}>{{ g }}</label>{% endfor %}</div>
+      <button class="btn primary">Run now</button></form>
+    {% endif %}
+  {% endif %}
+</section>
+<form method="post" action="/settings" data-top class="after">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <section class="panel"><h2>Schedule</h2><p class="hint">Your PC has to be on and awake.</p>
+  <section class="panel"><h2>Schedule</h2><p class="hint">{{ 'Next run ' ~ when(next)|replace('Today', 'today')|replace('Tomorrow', 'tomorrow') ~ '.' if next else 'Off.' }} Your PC has to be on and awake.</p>
     {{ check('schedule_enabled', settings.schedule.enabled, 'Run on a schedule') }}
     <div class="trio">
       <label class="field"><span>Every</span><select name="every_hours">{% for h in range(1, 25) %}<option value="{{ h }}" {{ 'selected' if h == settings.schedule.every_hours }}>{{ h }} hour{{ '' if h == 1 else 's' }}</option>{% endfor %}</select></label>

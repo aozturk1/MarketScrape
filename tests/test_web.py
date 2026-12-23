@@ -37,7 +37,7 @@ def env(tmp_path, monkeypatch):
     return st, runner, client
 
 
-def token(client, path="/"):
+def token(client, path="/settings"):
     html = client.get(path).text
     return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
 
@@ -154,7 +154,7 @@ def test_results_prefer_saved_thumbnail(env, monkeypatch, tmp_path):
     monkeypatch.setattr(f, "THUMB_DIR", thumbs)
     l = f.Listing(id="77", url="u", title="2024 Toyota gr corolla", price=30000, image="https://cdn/expiring.jpg")
     monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: [l])
-    html = client.get("/results?group=4-door").text
+    html = client.get("/?group=4-door").text
     assert 'src="/thumbs/77.jpg"' in html and "expiring" not in html
     assert client.get("/thumbs/77.jpg").content == b"jpg"
 
@@ -195,10 +195,10 @@ def test_settings_say_they_were_saved(env):
     assert "Settings saved." not in client.get("/settings").text
 
 
-def test_home_shows_progress_while_running(env):
+def test_settings_show_progress_while_running(env):
     _, runner, client = env
     runner.running, runner.progress = True, {"stage": "searching", "done": 17, "total": 40, "run_id": 1}
-    html = client.get("/").text
+    html = client.get("/settings").text
     assert '"done": 17' in html and "Run now" not in html
 
 
@@ -206,7 +206,7 @@ def test_listing_without_price_or_miles_still_renders(env, monkeypatch):
     _, _, client = env
     l = f.Listing(id="5", url="u", title="2024 <b>GR</b> Corolla", is_new=True)
     monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: [l])
-    for path in ("/", "/results?group=4-door"):
+    for path in ("/", "/?group=4-door&sort=price"):
         html = client.get(path).text
         assert "No price" in html and "Miles not listed" in html and "<b>GR</b>" not in html
 
@@ -219,12 +219,47 @@ def test_switches_show_their_state(env):
     assert 'aria-checked="false" aria-label="GR Corolla"' in html
 
 
-def test_runs_page_shows_only_the_latest_of_each_run(env):
+def test_searches_show_the_last_run_of_each_group(env):
     st, _, client = env
-    ids = [st.start_run(*r) for r in [("schedule", ["4-door"]), ("manual", ["Twins"]), ("manual", ["4-door"]),
-                                      ("manual", ["Twins", "4-door"]), ("manual", ["4-door", "Twins"])]]
-    for i in ids:
-        st.finish_run(i, status="ok")
-    shown = [int(i) for i in re.findall(r'href="/runs/(\d+)"', client.get("/runs").text)]
-    assert shown == [ids[4], ids[2], ids[1]]            # who started it and group order don't matter
-    assert client.get(f"/runs/{ids[0]}").status_code == 200      # older ones are hidden, not deleted
+    st.save_search(Search(name="brz", group="Twins", phrasings=["brz"], include=["brz"]))
+    st.save_search(Search(name="xterra", group="Overland", phrasings=["xterra"], include=["xterra"]))
+    old = st.start_run("schedule", ["4-door"])
+    both = st.start_run("manual", ["Twins", "4-door"])
+    twins = st.start_run("manual", ["Twins"])
+    st.finish_run(old, status="ok")
+    st.finish_run(both, status="limited", new=2)
+    st.finish_run(twins, status="ok", new=18)
+    html = client.get("/searches").text
+    assert sorted(re.findall(r'href="/runs/(\d+)"', html)) == [str(both), str(twins)]
+    assert "Limited by Facebook" in html and "18 new" in html and "Not run yet" in html
+
+
+def test_runs_page_is_gone_but_details_remain(env):
+    st, _, client = env
+    rid = st.start_run("manual", ["4-door"])
+    r = client.get("/runs", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/searches"      # old bookmarks
+    assert 'href="/runs"' not in client.get("/").text
+    assert client.get(f"/runs/{rid}").status_code == 200
+
+
+def test_home_is_only_results_and_settings_runs_things(env):
+    _, _, client = env
+    home, settings = client.get("/").text, client.get("/settings").text
+    assert "<form" not in home and "Sort by" in home
+    assert "Run now" in settings and "Not checked yet" in settings
+    menu = re.search(r'<nav class="tabs".*?</nav>', home, re.S).group(0)
+    assert re.findall(r'href="(/[^"]*)"', menu) == ["/", "/searches", "/settings"]
+
+
+def test_old_results_link_keeps_its_group_and_sort(env):
+    _, _, client = env
+    r = client.get("/results?group=4-door&sort=price", follow_redirects=False)
+    assert r.headers["location"] == "/?group=4-door&sort=price"
+    assert client.get("/results", follow_redirects=False).headers["location"] == "/"
+
+
+def test_starting_a_run_goes_to_its_progress(env):
+    _, _, client = env
+    r = client.post("/run", data={"csrf": token(client), "groups": "4-door"}, follow_redirects=False)
+    assert r.headers["location"] == "/settings"

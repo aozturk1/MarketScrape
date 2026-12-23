@@ -196,12 +196,13 @@ class Store:
             rows = self.con.execute("SELECT * FROM app_runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [self._run_dict(r) for r in rows]
 
-    def latest_runs(self) -> list[dict]:
-        """The most recent run of each set of groups, newest first (however it was started)."""
+    def last_run_by_group(self) -> dict[str, dict]:
+        """Each group's most recent run, alone or together with other groups."""
         latest = {}
-        for r in self.runs(limit=-1):                    # -1: no limit in SQLite
-            latest.setdefault(frozenset(r["groups"]), r)
-        return list(latest.values())
+        for r in self.runs(limit=-1):                    # newest first; -1: no limit in SQLite
+            for g in r["groups"]:
+                latest.setdefault(g, r)
+        return latest
 
     def get_run(self, run_id: int) -> dict | None:
         with self.lock:

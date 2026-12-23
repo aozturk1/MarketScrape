@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% from "_parts.html" import status %}{% block content %}
 <div class="narrow">
-<div class="top"><h1>{{ when(run.started) }}</h1><a href="/runs">Back to runs</a></div>
+<div class="top"><h1>{{ when(run.started) }}</h1><a href="/searches">Back to searches</a></div>
 {% if run.status == 'limited' %}<p class="note">Facebook stopped loading results partway, so this run may have missed posts. Leaving more time between runs helps.</p>{% endif %}
 <section class="panel">
   <dl class="facts">

@@ -44,11 +44,9 @@ The app has no password. It only accepts this PC and your Tailscale devices, so 
 
 | Page | What it does |
 |---|---|
-| Home | Run now, last and next run, schedule and alert switches, newest finds |
-| Results | Listings per group, sorted by newest, price, miles or year |
-| Searches | Add, edit or delete searches; switch searches or groups on and off |
-| Settings | Schedule, alerts and areas |
-| Runs | The latest run of each group, marked complete, limited or failed |
+| Home | Your listings by group, sorted by newest, price, miles or year |
+| Searches | Add, edit or delete searches; switch searches or groups on and off; see each group's last run |
+| Settings | Run now, last and next run, schedule, alerts and areas |
 
 The app imports the config **once**, on first start. After that, change searches in the app: they live in
 `seen.db`, and `config.toml` is only used by the command line.

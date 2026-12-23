@@ -76,56 +76,9 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
     def group_names() -> list[str]:
         return [g["name"] for g in store.groups()]
 
-    # ---------------- Home
-    def home_ctx():
-        st = store.settings()
-        new = []
-        try:
-            cfg = store.engine_config(st["default_groups"])
-            new = [l for l in fbm_scraper.saved_results(fbm_scraper.db(), cfg, cfg["search"]) if l.is_new][:12]
-        except Exception:
-            pass
-        return {"last": store.last_run(), "next": next_run(datetime.now(), st["schedule"]), "settings": st,
-                "running": runner.running, "progress": runner.progress, "groups": group_names(), "new": new}
-
+    # ---------------- Home: the results
     @app.get("/", response_class=HTMLResponse)
-    def home(request: Request):
-        return page(request, "home.html", **home_ctx())
-
-    @app.get("/status.json")
-    def status():
-        last = store.last_run()
-        return JSONResponse({"running": runner.running, "progress": runner.progress,
-                             "last": {k: last[k] for k in ("id", "status", "started", "new")} if last else None})
-
-    @app.post("/run")
-    async def run_now(request: Request):
-        form = await request.form()
-        groups = form.getlist("groups") or store.settings()["default_groups"]
-        if runner.running:
-            return page(request, "home.html", message="A run is already in progress.", **home_ctx())
-        if runner.too_soon() and not form.get("confirm"):
-            return page(request, "home.html", confirm_groups=groups,
-                        message="The last run was less than 45 minutes ago. Facebook may cut this short.",
-                        **home_ctx())
-        runner.start(groups, "manual")
-        return RedirectResponse("/", status_code=303)
-
-    @app.post("/toggle/schedule")
-    def toggle_schedule():
-        s = store.settings()["schedule"]
-        store.set_setting("schedule", {**s, "enabled": not s.get("enabled", True)})
-        return RedirectResponse("/", status_code=303)
-
-    @app.post("/toggle/notify")
-    def toggle_notify():
-        n = store.settings()["notify"]
-        store.set_setting("notify", {**n, "enabled": not n.get("enabled", True)})
-        return RedirectResponse("/", status_code=303)
-
-    # ---------------- Results
-    @app.get("/results", response_class=HTMLResponse)
-    def results(request: Request, group: str | None = None, sort: str = "new"):
+    def home(request: Request, group: str | None = None, sort: str = "new"):
         groups = group_names()
         group = group if group in groups else (store.settings()["default_groups"] or groups or [None])[0]
         cfg = store.engine_config([group] if group else None)
@@ -134,14 +87,20 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
                 "miles": lambda l: (l.mileage if l.mileage is not None else 10**9),
                 "year": lambda l: -(l.year or 0),
                 "new": lambda l: (not l.is_new, l.listed_days if l.listed_days is not None else 10**6)}
-        items.sort(key=keys.get(sort, keys["new"]))
-        return page(request, "results.html", items=items, groups=groups, group=group, sort=sort)
+        sort = sort if sort in keys else "new"
+        items.sort(key=keys[sort])
+        return page(request, "home.html", items=items, groups=groups, group=group, sort=sort)
+
+    @app.get("/results")
+    def results(request: Request):
+        return RedirectResponse("/" + (f"?{request.url.query}" if request.url.query else ""))    # the old Results page
 
     # ---------------- Searches
     @app.get("/searches", response_class=HTMLResponse)
     def searches(request: Request):
         by_group = {g["name"]: {"group": g, "searches": store.searches(g["name"])} for g in store.groups()}
-        return page(request, "searches.html", by_group=by_group, settings=store.settings())
+        return page(request, "searches.html", by_group=by_group, settings=store.settings(),
+                    last_runs=store.last_run_by_group())
 
     def form_page(request, s: Search, errors=(), status_code=200):
         return page(request, "search_form.html", s=s, errors=list(errors), groups=group_names(),
@@ -202,11 +161,34 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
             store.set_group(name, enabled=not g["enabled"])
         return RedirectResponse("/searches", status_code=303)
 
-    # ---------------- Settings
+    # ---------------- Settings: running, schedule, alerts, areas
+    def settings_page(request: Request, status_code: int = 200, **ctx):
+        st = store.settings()
+        return page(request, "settings.html", status_code=status_code, settings=st, groups=group_names(),
+                    all_areas=list(AREA_NAMES), last=store.last_run(), next=next_run(datetime.now(), st["schedule"]),
+                    running=runner.running, progress=runner.progress, **ctx)
+
+    @app.get("/status.json")
+    def status():
+        last = store.last_run()
+        return JSONResponse({"running": runner.running, "progress": runner.progress,
+                             "last": {k: last[k] for k in ("id", "status", "started", "new")} if last else None})
+
+    @app.post("/run")
+    async def run_now(request: Request):
+        form = await request.form()
+        groups = form.getlist("groups") or store.settings()["default_groups"]
+        if runner.running:
+            return settings_page(request, message="A run is already in progress.")
+        if runner.too_soon() and not form.get("confirm"):
+            return settings_page(request, confirm_groups=groups,
+                                 message="The last run was less than 45 minutes ago. Facebook may cut this short.")
+        runner.start(groups, "manual")
+        return RedirectResponse("/settings", status_code=303)
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings(request: Request, saved: int = 0):
-        return page(request, "settings.html", settings=store.settings(), groups=group_names(),
-                    all_areas=list(AREA_NAMES), done="Settings saved." if saved else None)
+        return settings_page(request, done="Settings saved." if saved else None)
 
     @app.post("/settings")
     async def save_settings(request: Request):
@@ -219,9 +201,8 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
                 return default
         st = store.settings()
         if num("end_hour", 22, 1, 24) <= num("start_hour", 8, 0, 23):
-            return page(request, "settings.html", status_code=400, settings=st, groups=group_names(),
-                        all_areas=list(AREA_NAMES),
-                        message="Until must be later than From (for example From 8, Until 22).")
+            return settings_page(request, status_code=400,
+                                 message="Until must be later than From (for example From 8, Until 22).")
         store.set_setting("schedule", {"enabled": form.get("schedule_enabled") == "on",
                                        "every_hours": num("every_hours", 3, 1, 24),
                                        "start_hour": num("start_hour", 8, 0, 23),
@@ -238,9 +219,9 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         return RedirectResponse("/settings?saved=1", status_code=303)
 
     # ---------------- Runs
-    @app.get("/runs", response_class=HTMLResponse)
-    def runs(request: Request):
-        return page(request, "runs.html", runs=store.latest_runs())
+    @app.get("/runs")
+    def runs():
+        return RedirectResponse("/searches")             # the old Runs page; each group shows its last run there
 
     @app.get("/runs/{rid}", response_class=HTMLResponse)
     def run_detail(request: Request, rid: int):

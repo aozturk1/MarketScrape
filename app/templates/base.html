@@ -13,12 +13,10 @@
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5a2 2 0 0 1 2-1h8a2 2 0 0 1 2 1l2 5v4zM4 12h16M6 16v2M18 16v2M7.5 14h.01M16.5 14h.01"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
-  <symbol id="i-runs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
 </svg>
 <nav class="tabs" aria-label="Main">
   <div class="brand"><img src="/static/icon.svg" alt="">MarketScrape</div>
-  {% for key, href, label, sym, pages in [('home', '/', 'Home', 'home', ['home']), ('results', '/results', 'Results', 'car', ['results']),
-      ('searches', '/searches', 'Searches', 'search', ['searches', 'search_form']), ('runs', '/runs', 'Runs', 'runs', ['runs', 'run_detail']),
+  {% for key, href, label, sym, pages in [('home', '/', 'Home', 'home', ['home']), ('searches', '/searches', 'Searches', 'search', ['searches', 'search_form', 'run_detail']),
       ('settings', '/settings', 'Settings', 'settings', ['settings'])] %}
   <a href="{{ href }}"{% if tab in pages %} class="on" aria-current="page"{% endif %}>{{ icon(sym) }}{{ label }}</a>
   {% endfor %}

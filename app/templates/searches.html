@@ -1,10 +1,14 @@
-{% extends "base.html" %}{% from "_parts.html" import toggle %}{% block content %}
+{% extends "base.html" %}{% from "_parts.html" import toggle, status %}{% block content %}
 <div class="narrow">
 <div class="top"><h1>Searches</h1><a class="btn primary" href="/searches/new">Add search</a></div>
 {% for name, g in by_group.items() %}
 <section class="panel{{ '' if g.group.enabled else ' off' }}">
   <div class="line"><div class="go"><h2>{{ name }}</h2><span class="soft">
-    {{- 'Off' if not g.group.enabled else 'Runs on the schedule' if name in settings.schedule.groups and settings.schedule.enabled else 'Only runs when you start it' }}</span></div>
+    {{- 'Off' if not g.group.enabled else 'Runs on the schedule' if name in settings.schedule.groups and settings.schedule.enabled else 'Only runs when you start it' }}</span>
+    {% set r = last_runs.get(name) %}
+    {% if r %}<a class="last" href="/runs/{{ r.id }}">Last run {{ when(r.started)|replace('Today', 'today')|replace('Yesterday', 'yesterday') }}</a>
+    <span class="soft">{{ status(r) }}{% if r.status in ('ok', 'limited') %}, {{ r.new or 0 }} new{% endif %}</span>
+    {% else %}<span class="soft">Not run yet</span>{% endif %}</div>
     {{ toggle('/groups/' ~ name|urlencode ~ '/toggle', g.group.enabled, name ~ ' group', csrf) }}</div>
   {% for s in g.searches %}
   <div class="line{{ '' if s.enabled else ' off' }}">
