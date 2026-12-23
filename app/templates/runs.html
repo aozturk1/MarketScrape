@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% from "_parts.html" import status %}{% block content %}
 <div class="narrow">
-<div class="top"><h1>Runs</h1></div>
+<div class="top"><h1>Runs</h1><span class="soft">Latest of each</span></div>
 {% if runs %}<section class="panel">
 {% for r in runs %}
   <div class="line"><a class="go" href="/runs/{{ r.id }}"><b>{{ when(r.started) }}</b>

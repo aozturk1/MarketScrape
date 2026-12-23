@@ -217,3 +217,14 @@ def test_switches_show_their_state(env):
     assert 'aria-checked="true" aria-label="GR Corolla"' in client.get("/searches").text
     html = client.post(f"/searches/{sid}/toggle", data={"csrf": token(client, "/searches")}).text
     assert 'aria-checked="false" aria-label="GR Corolla"' in html
+
+
+def test_runs_page_shows_only_the_latest_of_each_run(env):
+    st, _, client = env
+    ids = [st.start_run(*r) for r in [("schedule", ["4-door"]), ("manual", ["Twins"]), ("manual", ["4-door"]),
+                                      ("manual", ["Twins", "4-door"]), ("manual", ["4-door", "Twins"])]]
+    for i in ids:
+        st.finish_run(i, status="ok")
+    shown = [int(i) for i in re.findall(r'href="/runs/(\d+)"', client.get("/runs").text)]
+    assert shown == [ids[4], ids[2], ids[1]]            # who started it and group order don't matter
+    assert client.get(f"/runs/{ids[0]}").status_code == 200      # older ones are hidden, not deleted

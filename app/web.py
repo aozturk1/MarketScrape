@@ -240,7 +240,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
     # ---------------- Runs
     @app.get("/runs", response_class=HTMLResponse)
     def runs(request: Request):
-        return page(request, "runs.html", runs=store.runs())
+        return page(request, "runs.html", runs=store.latest_runs())
 
     @app.get("/runs/{rid}", response_class=HTMLResponse)
     def run_detail(request: Request, rid: int):
