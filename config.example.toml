@@ -38,7 +38,7 @@ default_groups = ["4-door"]
 # Global filters, applied to every search. A search's own [search.filters] overrides these.
 [filters]
 require_mileage = true       # drop posts whose mileage can't be found anywhere
-max_age_days = 84             # skip posts listed more than 12 weeks ago
+max_age_days = 168            # skip posts listed more than 24 weeks ago
 min_price = 1500               # drops the "$1" / "$123" placeholder listings
 exclude_sold_pending = true
 allowed_states = ["AZ"]        # drops the "ships to you" / out-of-state junk
@@ -222,16 +222,16 @@ url_params = { minPrice = 10000, maxPrice = 50000 }
   max_mileage = 79000
   include_any = ["340i"]
 
-# ---- 3. 2-door coupes: under $50k, 60k miles
+# ---- 3. 2-door coupes: $10k-$59k, under 79k miles
 [[search]]
 name = "bmw-m2"
 group = "2-door"
 query = "bmw m2"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 59000 }
   [search.filters]
-  max_price = 45000
+  max_price = 59000
   max_mileage = 79000
   min_year = 2014
   include_any = ["m2"]
@@ -243,9 +243,9 @@ group = "2-door"
 query = "bmw m4"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 59000 }
   [search.filters]
-  max_price = 45000
+  max_price = 59000
   max_mileage = 79000
   min_year = 2014
   include_any = ["m4"]
@@ -257,9 +257,9 @@ group = "2-door"
 query = "toyota supra"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 59000 }
   [search.filters]
-  max_price = 45000
+  max_price = 59000
   max_mileage = 79000
   min_year = 2020
   include_any = ["supra"]
@@ -270,9 +270,9 @@ group = "2-door"
 query = "nissan z"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 59000 }
   [search.filters]
-  max_price = 45000
+  max_price = 59000
   max_mileage = 79000
   min_year = 2021
   include_any = ["nissan z"]
@@ -284,9 +284,9 @@ group = "2-door"
 query = "corvette grand sport"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 45000 }
+url_params = { minPrice = 10000, maxPrice = 59000 }
   [search.filters]
-  max_price = 45000
+  max_price = 59000
   max_mileage = 79000
   include_any = ["grand sport"]
 

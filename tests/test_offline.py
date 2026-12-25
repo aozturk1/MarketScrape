@@ -260,6 +260,9 @@ def test_every_search_has_a_model_filter_and_caps():
         if s.get("group") == "4-door":                              # "starting price 10k and 50k max"
             assert (fl.get("min_price"), fl.get("max_price")) == (10000, 50000), s["name"]
             continue
+        if s.get("group") == "2-door":                              # "price for 2 doors up to 59k"
+            assert fl.get("max_price") == 59000, s["name"]
+            continue
         assert fl.get("max_price", 0) <= 45000, s["name"]           # "max cap everything at 45k"
 
 

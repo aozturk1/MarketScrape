@@ -17,7 +17,7 @@ AREA_NAMES = {"phoenix": "Phoenix", "tucson": "Tucson", "107818412580173": "Flag
 
 DEFAULTS = {
     "locations": ["phoenix", "tucson"],
-    "filters": {"require_mileage": True, "max_age_days": 84, "min_price": 1500,
+    "filters": {"require_mileage": True, "max_age_days": 168, "min_price": 1500,
                 "exclude_sold_pending": True, "allowed_states": ["AZ"], "exclude_any": []},
     "engine": {"max_scrolls": 25, "keep_days": 14, "new_days": 7, "max_tabs": 64, "batch_pause": 30,
                "passes": 1, "pass_gap": 60},
