@@ -253,12 +253,11 @@ def test_every_search_has_a_model_filter_and_caps():
     for s in CFG["search"]:
         fl = s["filters"]
         assert fl.get("include_any"), s["name"]
-        if s.get("group") in ("Van", "Overland"):                   # their own rules: <149k mi, <=$15k
-            assert fl.get("max_mileage") == 149000 and fl.get("max_price") == 15000
-            continue
-        assert fl.get("max_mileage") == 79000, s["name"]            # "do all cars 79k max miles"
-        if s.get("group") == "4-door":                              # "starting price 10k and 50k max"
-            assert (fl.get("min_price"), fl.get("max_price")) == (10000, 50000), s["name"]
+        assert fl.get("max_mileage") == 79999, s["name"]            # "make maximum miles 79999"
+        assert s["url_params"]["minPrice"] == 5000, s["name"]       # "for every car make minimum 5k"
+        assert fl.get("min_price", CFG["filters"]["min_price"]) == 5000, s["name"]
+        if s.get("group") == "4-door":                              # "50k max"
+            assert fl.get("max_price") == 50000, s["name"]
             continue
         if s.get("group") == "2-door":                              # "price for 2 doors up to 59k"
             assert fl.get("max_price") == 59000, s["name"]

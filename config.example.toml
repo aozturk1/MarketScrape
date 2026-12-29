@@ -39,7 +39,7 @@ default_groups = ["4-door"]
 [filters]
 require_mileage = true       # drop posts whose mileage can't be found anywhere
 max_age_days = 168            # skip posts listed more than 24 weeks ago
-min_price = 1500               # drops the "$1" / "$123" placeholder listings
+min_price = 5000               # drops the "$1" / "$123" placeholder listings
 exclude_sold_pending = true
 allowed_states = ["AZ"]        # drops the "ships to you" / out-of-state junk
 # no general word filters: cars are filtered only by price, miles and make/model
@@ -53,7 +53,7 @@ exclude_any = []
 # require_mileage (in [filters]) drops posts whose mileage isn't on the card, title, post or description
 # (we don't use FB's own mileage filter: it silently drops posts that only state miles in the text).
 
-# ---- 1. Toyota daily drivers: $10k-$20k, 120k miles
+# ---- 1. Toyota daily drivers and trucks: $5k-$20k, under 80k miles
 # ---- notifications for new posts (phone via the free ntfy app + Windows pop-ups)
 # Phone: install "ntfy" (iPhone/Android), tap +, subscribe to the topic below.
 # Keep the topic private: anyone who knows it can read these alerts.
@@ -70,10 +70,10 @@ group = "Toyota daily"
 query = "toyota camry"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 20000 }
+url_params = { minPrice = 5000, maxPrice = 20000 }
   [search.filters]
   max_price = 20000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["camry"]
 
 [[search]]
@@ -82,10 +82,10 @@ group = "Toyota daily"
 query = "toyota corolla"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 20000 }
+url_params = { minPrice = 5000, maxPrice = 20000 }
   [search.filters]
   max_price = 20000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["corolla"]
   exclude_any = ["gr corolla", "corolla cross"]
 
@@ -95,10 +95,10 @@ group = "Toyota daily"
 query = "toyota corolla cross"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 20000 }
+url_params = { minPrice = 5000, maxPrice = 20000 }
   [search.filters]
   max_price = 20000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["corolla cross"]
 
 [[search]]
@@ -107,10 +107,10 @@ group = "Toyota daily"
 query = "toyota rav4"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 20000 }
+url_params = { minPrice = 5000, maxPrice = 20000 }
   [search.filters]
   max_price = 20000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["rav4", "rav 4"]
 
 [[search]]
@@ -119,13 +119,25 @@ group = "Toyota daily"
 query = "toyota tacoma"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 20000 }
+url_params = { minPrice = 5000, maxPrice = 20000 }
   [search.filters]
   max_price = 20000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["tacoma"]
 
-# ---- 2. 4-door one-car solutions: $10k-$50k, 79k miles
+[[search]]
+name = "4runner"
+group = "Toyota daily"
+query = "toyota 4runner"
+fetch_mileage = true
+max_scrolls = 25
+url_params = { minPrice = 5000, maxPrice = 15000 }
+  [search.filters]
+  max_price = 15000
+  max_mileage = 79999
+  include_any = ["4runner", "4 runner", "4-runner"]
+
+# ---- 2. 4-door one-car solutions: $5k-$50k, under 80k miles
 [[search]]
 name = "gr-corolla"
 group = "4-door"
@@ -133,11 +145,11 @@ query = "toyota gr corolla"
 queries = ["toyota gr corolla", "gr corolla", "corolla gr"]   # FB misses some posts per wording
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["gr corolla"]
 
 [[search]]
@@ -146,11 +158,11 @@ group = "4-door"
 query = "honda civic type r"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   min_year = 2023              # FL5 generation only (the FK8 ended in 2021)
   include_any = ["type r", "type-r", "typer", "fl5"]
 
@@ -160,11 +172,11 @@ group = "4-door"
 query = "acura integra type s"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   min_year = 2023              # current Integra (Type S from 2024)
   include_any = ["integra type s", "integra type-s", "integra types"]
 
@@ -174,11 +186,11 @@ group = "4-door"
 query = "volkswagen golf r"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["golf r", "golf-r"]
   exclude_any = ["golf r-line", "golf r line", "golf rline"]
 
@@ -188,11 +200,11 @@ group = "4-door"
 query = "ford focus rs"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["focus rs", "focus-rs"]
 
 [[search]]
@@ -201,11 +213,11 @@ group = "4-door"
 query = "bmw m3"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["m3"]
   exclude_any = ["coupe", "convertible", "mazda"]   # sedans only
 
@@ -215,24 +227,24 @@ group = "4-door"
 query = "bmw 340i"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 50000 }
+url_params = { minPrice = 5000, maxPrice = 50000 }
   [search.filters]
-  min_price = 10000
+  min_price = 5000
   max_price = 50000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["340i"]
 
-# ---- 3. 2-door coupes: $10k-$59k, under 79k miles
+# ---- 3. 2-door coupes: $5k-$59k, under 80k miles
 [[search]]
 name = "bmw-m2"
 group = "2-door"
 query = "bmw m2"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 59000 }
+url_params = { minPrice = 5000, maxPrice = 59000 }
   [search.filters]
   max_price = 59000
-  max_mileage = 79000
+  max_mileage = 79999
   min_year = 2014
   include_any = ["m2"]
   exclude_any = ["m240", "m235"]
@@ -243,10 +255,10 @@ group = "2-door"
 query = "bmw m4"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 59000 }
+url_params = { minPrice = 5000, maxPrice = 59000 }
   [search.filters]
   max_price = 59000
-  max_mileage = 79000
+  max_mileage = 79999
   min_year = 2014
   include_any = ["m4"]
   exclude_any = ["m440"]
@@ -257,10 +269,10 @@ group = "2-door"
 query = "toyota supra"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 59000 }
+url_params = { minPrice = 5000, maxPrice = 59000 }
   [search.filters]
   max_price = 59000
-  max_mileage = 79000
+  max_mileage = 79999
   min_year = 2020
   include_any = ["supra"]
 
@@ -270,10 +282,10 @@ group = "2-door"
 query = "nissan z"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 59000 }
+url_params = { minPrice = 5000, maxPrice = 59000 }
   [search.filters]
   max_price = 59000
-  max_mileage = 79000
+  max_mileage = 79999
   min_year = 2021
   include_any = ["nissan z"]
   exclude_any = ["350z", "370z"]
@@ -284,108 +296,8 @@ group = "2-door"
 query = "corvette grand sport"
 fetch_mileage = true
 max_scrolls = 25
-url_params = { minPrice = 10000, maxPrice = 59000 }
+url_params = { minPrice = 5000, maxPrice = 59000 }
   [search.filters]
   max_price = 59000
-  max_mileage = 79000
+  max_mileage = 79999
   include_any = ["grand sport"]
-
-# ---- Overland: roomy, sleepable, off-roadable. Run with: python fbm_scraper.py --group overland
-[[search]]
-name = "4runner"
-group = "Overland"
-query = "toyota 4runner"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["4runner", "4 runner", "4-runner"]
-
-[[search]]
-name = "lexus-gx"
-group = "Overland"
-query = "lexus gx"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["gx 470", "gx470", "gx 460", "gx460", "lexus gx"]
-
-[[search]]
-name = "land-cruiser"
-group = "Overland"
-query = "toyota land cruiser"
-queries = ["toyota land cruiser", "lexus lx"]
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["land cruiser", "landcruiser", "lx 470", "lx470", "lx 570", "lx570"]
-
-[[search]]
-name = "sequoia"
-group = "Overland"
-query = "toyota sequoia"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["sequoia"]
-
-[[search]]
-name = "xterra"
-group = "Overland"
-query = "nissan xterra"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["xterra"]
-
-[[search]]
-name = "fj-cruiser"
-group = "Overland"
-query = "toyota fj cruiser"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["fj cruiser", "fjcruiser"]
-
-[[search]]
-name = "pathfinder"
-group = "Overland"
-query = "nissan pathfinder"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  min_year = 2005
-  max_year = 2012
-  include_any = ["pathfinder"]
-
-[[search]]
-name = "element"
-group = "Overland"
-query = "honda element"
-fetch_mileage = true
-max_scrolls = 25
-url_params = { minPrice = 1500, maxPrice = 15000 }
-  [search.filters]
-  max_price = 15000
-  max_mileage = 149000
-  include_any = ["element"]

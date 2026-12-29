@@ -58,7 +58,7 @@ use fewer searches and areas.
 
 ```powershell
 python fbm_scraper.py                     # default groups
-python fbm_scraper.py --group overland    # one group
+python fbm_scraper.py --group 2-door      # one group
 python fbm_scraper.py --search camry      # one search
 python fbm_scraper.py --new-only          # only listings not seen before
 python fbm_scraper.py --show-rejects      # why each listing was dropped
