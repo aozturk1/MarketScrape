@@ -150,6 +150,7 @@ url_params = { minPrice = 5000, maxPrice = 50000 }
   min_price = 5000
   max_price = 50000
   max_mileage = 79999
+  colorful_only = true         # no black, white, gray or silver
   include_any = ["gr corolla"]
 
 [[search]]
@@ -163,6 +164,7 @@ url_params = { minPrice = 5000, maxPrice = 50000 }
   min_price = 5000
   max_price = 50000
   max_mileage = 79999
+  colorful_only = true         # no black, white, gray or silver
   min_year = 2023              # FL5 generation only (the FK8 ended in 2021)
   include_any = ["type r", "type-r", "typer", "fl5"]
 
@@ -177,6 +179,7 @@ url_params = { minPrice = 5000, maxPrice = 50000 }
   min_price = 5000
   max_price = 50000
   max_mileage = 79999
+  colorful_only = true         # no black, white, gray or silver
   min_year = 2023              # current Integra (Type S from 2024)
   include_any = ["integra type s", "integra type-s", "integra types"]
 
@@ -218,6 +221,7 @@ url_params = { minPrice = 5000, maxPrice = 50000 }
   min_price = 5000
   max_price = 50000
   max_mileage = 79999
+  colorful_only = true         # no black, white, gray or silver
   include_any = ["m3"]
   exclude_any = ["coupe", "convertible", "mazda"]   # sedans only
 

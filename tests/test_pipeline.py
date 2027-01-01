@@ -13,7 +13,7 @@ import fbm_scraper as f  # noqa: E402
 def mem_db():
     con = sqlite3.connect(":memory:")
     con.execute("""CREATE TABLE seen (id TEXT PRIMARY KEY, first_seen TEXT, last_price INTEGER, title TEXT,
-                   mileage INTEGER, last_seen TEXT, data TEXT, listed_at TEXT, transmission TEXT, description TEXT)""")
+                   mileage INTEGER, last_seen TEXT, data TEXT, listed_at TEXT, transmission TEXT, description TEXT, color TEXT)""")
     con.execute("CREATE TABLE unsorted_jobs (job TEXT PRIMARY KEY)")
     return con
 

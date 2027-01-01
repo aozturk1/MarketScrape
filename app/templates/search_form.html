@@ -21,6 +21,7 @@
     <div class="pair">{{ num('min_price', 'Lowest price', s.min_price) }}{{ num('max_price', 'Highest price', s.max_price) }}</div>
     <div class="pair">{{ num('min_year', 'Oldest year', s.min_year) }}{{ num('max_year', 'Newest year', s.max_year) }}</div>
     {{ num('max_mileage', 'Most miles', s.max_mileage) }}
+    <label class="line"><span><b>Skip boring colors</b><span class="soft">Leaves out black, white, gray and silver cars.</span></span><input class="switch" type="checkbox" role="switch" name="colorful_only" {{ 'checked' if s.colorful_only }}></label>
   </section>
   <div class="actions save"><button class="btn primary">Save search</button><a class="btn" href="/searches">Cancel</a></div>
 </form>

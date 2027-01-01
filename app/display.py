@@ -50,4 +50,6 @@ def limits(s: Search) -> str:
         parts.append(f"{s.min_year} or newer")
     elif s.max_year:
         parts.append(f"{s.max_year} or older")
+    if s.colorful_only:
+        parts.append("no black, white, gray or silver")
     return ", ".join(parts)

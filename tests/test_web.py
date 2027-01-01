@@ -297,3 +297,15 @@ def test_group_switch_controls_its_searches(env):
     assert tap(f"/searches/{ids['civic']}/toggle") == (True, ["Civic"], ["civic"])         # only the one tapped
     assert tap(f"/searches/{ids['civic']}/toggle") == (False, [], [])                      # last one off -> group off
     assert tap(group) == (True, ["Civic", "GR Corolla", "Integra"], ["civic", "gr-corolla", "integra"])
+
+
+def test_color_switch_survives_an_edit(env):
+    st, _, client = env
+    s = st.searches()[0]
+    url = f"/searches/{s.id}"
+    form = {"name": s.name, "group": s.group, "phrasings": "\n".join(s.phrasings), "include": ", ".join(s.include)}
+    client.post(url, data={**form, "csrf": token(client, url), "colorful_only": "on"})
+    assert st.get_search(s.id).colorful_only
+    assert re.search(r'name="colorful_only"[^>]*checked', client.get(url).text)
+    client.post(url, data={**form, "csrf": token(client, url)})
+    assert not st.get_search(s.id).colorful_only

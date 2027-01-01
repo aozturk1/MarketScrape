@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import html
 import json
@@ -93,6 +94,8 @@ class Listing:
     listed_days: int | None = None       # how long ago the seller posted it
     transmission: str | None = None      # "manual" / "automatic" from the post's vehicle details
     description: str = ""                # seller's description (exclude words are checked here too)
+    color: str | None = None             # exterior color from the post, or "gray" if its photo has no color
+    need_color: bool = False             # its search skips boring colors, so look the color up
     flags: list[str] = field(default_factory=list)
 
 
@@ -206,6 +209,9 @@ def merge_filters(general: dict, own: dict) -> dict:
     return merged
 
 
+BORING = {"black", "white", "gray", "grey", "silver", "charcoal"}
+
+
 def check(lst: Listing, f: dict) -> str | None:
     """Return a rejection reason, or None if the listing passes."""
     title = lst.title.lower()
@@ -239,6 +245,9 @@ def check(lst: Listing, f: dict) -> str | None:
                 return "too many miles"
             if lst.mileage < f.get("min_mileage", 0):
                 return "too few miles"
+
+    if f.get("colorful_only") and lst.color and BORING & set(lst.color.split()):
+        return "boring color"
 
     if "max_age_days" in f and lst.listed_days is not None and lst.listed_days > f["max_age_days"]:
         return "post too old"
@@ -533,14 +542,54 @@ def mileage_from_description(desc: str) -> int | None:
     return None
 
 
-def read_details(page) -> tuple[int | None, int | None, str | None, str]:
-    """(mileage, days since listed, transmission, seller's description) from a listing
+COLOR_RE = re.compile(r"^Exterior color:[ \t]*([a-z][a-z_ ]*)", re.I | re.M)
+
+
+def parse_color(body: str) -> str | None:
+    """'Exterior color: Off_white · Interior color: Red' -> 'off white'; None if left blank."""
+    m = COLOR_RE.search(body)
+    return m.group(1).replace("_", " ").strip().lower() if m else None
+
+
+# From real photos: sky reflections give most black and white cars up to 0.31; bright red and blue start at 0.37.
+PHOTO_COLORFUL = 0.35
+# share of clearly colored pixels in the middle of the photo, where the car is (skips most sky and ground)
+PHOTO_COLOR_JS = """async src => {
+  const img = new Image(); img.src = src; await img.decode();
+  const c = document.createElement("canvas"); c.width = c.height = 100;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, 100, 100);
+  const d = x.getImageData(20, 40, 60, 40).data; let n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const hi = Math.max(d[i], d[i+1], d[i+2]), lo = Math.min(d[i], d[i+1], d[i+2]);
+    if (hi >= 70 && (hi - lo) / hi >= 0.5) n++;
+  }
+  return n / (d.length / 4);
+}"""
+
+
+def colors_from_photos(ctx, listings: list[Listing]):
+    """For posts with no color: a first photo with little color in it is a black, white, gray or
+    silver car ("gray"). Any other photo leaves it unknown, so the car is kept."""
+    save_thumbs(ctx, listings)
+    page = ctx.new_page()
+    for l in listings:
+        try:
+            data = base64.b64encode((THUMB_DIR / f"{l.id}.jpg").read_bytes()).decode()
+            if page.evaluate(PHOTO_COLOR_JS, "data:image/jpeg;base64," + data) < PHOTO_COLORFUL:
+                l.color = "gray"
+        except Exception:
+            pass                             # no photo, or it couldn't be read
+    page.close()
+
+
+def read_details(page) -> tuple[int | None, int | None, str | None, str, str | None]:
+    """(mileage, days since listed, transmission, seller's description, color) from a listing
     page that is already loading."""
     try:
         page.wait_for_selector("text=/Listed/i", timeout=6000)
         body = page.inner_text("body")
     except Exception:
-        return None, None, None, ""          # removed listing or page didn't load
+        return None, None, None, "", None    # removed listing or page didn't load
     m = DRIVEN_RE.search(body)
     miles = parse_mileage(f"{m.group(1)} {m.group(2)}") if m else None
     t = TRANS_RE.search(body)                # the "About this vehicle" line, before the description
@@ -560,7 +609,7 @@ def read_details(page) -> tuple[int | None, int | None, str | None, str]:
                 break
             lines.append(line.strip())
         desc = " ".join(l for l in lines if l)[:2000]
-    return miles, parse_listed_days(body), t.group(1).lower() if t else None, desc
+    return miles, parse_listed_days(body), t.group(1).lower() if t else None, desc, parse_color(body)
 
 
 NO_MILEAGE = -1                              # cached "looked, wasn't there" so we don't retry
@@ -571,11 +620,12 @@ def fill_details(ctx, con, listings: list[Listing], tabs: int = 4):
     """Fill in mileage (when the card lacks it) and listing age, using seen.db as a cache.
     Opens `tabs` listing pages at a time; each listing is opened at most once."""
     today = datetime.now().date()
-    todo = []
+    todo, known = [], set()                  # known = read before, only the color is missing
     for l in listings:
-        row = con.execute("SELECT mileage, listed_at, transmission, description FROM seen WHERE id=?",
+        row = con.execute("SELECT mileage, listed_at, transmission, description, color FROM seen WHERE id=?",
                           (l.id,)).fetchone()
-        miles, listed_at, trans, desc = row if row else (None, None, None, None)
+        miles, listed_at, trans, desc, color = row if row else (None, None, None, None, None)
+        l.color = None if color == "?" else color
         if l.mileage is None and miles is not None:
             l.mileage = None if miles == NO_MILEAGE else miles
         if listed_at and listed_at != NO_DATE:
@@ -587,6 +637,9 @@ def fill_details(ctx, con, listings: list[Listing], tabs: int = 4):
                 l.mileage = mileage_from_description(l.description)
         if (l.mileage is None and miles is None) or listed_at is None or trans is None:
             todo.append(l)
+        elif l.need_color and color is None:
+            todo.append(l)
+            known.add(l.id)
     if not todo:
         return
 
@@ -601,7 +654,9 @@ def fill_details(ctx, con, listings: list[Listing], tabs: int = 4):
             except Exception:
                 pass
         for page, l in batch:
-            miles, days, trans, desc = read_details(page)
+            miles, days, trans, desc, l.color = read_details(page)
+            if l.id in known:
+                continue
             if l.mileage is None:
                 l.mileage = miles
             l.listed_days = days
@@ -620,6 +675,13 @@ def fill_details(ctx, con, listings: list[Listing], tabs: int = 4):
     print()
     for page in pages:
         page.close()
+    blank = [l for l in todo if l.need_color and not l.color]
+    if blank:
+        colors_from_photos(ctx, blank)
+    for l in todo:
+        if l.color or l.need_color:          # "?" = looked, couldn't tell
+            con.execute("UPDATE seen SET color=? WHERE id=?", (l.color or "?", l.id))
+    con.commit()
 
 
 def age_text(days: int | None) -> str:
@@ -690,7 +752,7 @@ def db():
         id TEXT PRIMARY KEY, first_seen TEXT, last_price INTEGER, title TEXT)""")
     cols = [r[1] for r in con.execute("PRAGMA table_info(seen)")]
     for col, typ in (("mileage", "INTEGER"), ("last_seen", "TEXT"), ("data", "TEXT"), ("listed_at", "TEXT"),
-                     ("transmission", "TEXT"), ("description", "TEXT")):
+                     ("transmission", "TEXT"), ("description", "TEXT"), ("color", "TEXT")):
         if col not in cols:
             con.execute(f"ALTER TABLE seen ADD COLUMN {col} {typ}")
     # search pages ("camry@tucson") where newest-first sort returned junk; skip it next time
@@ -1084,6 +1146,8 @@ def run_pipeline(cfg: dict, searches: list[dict], *, show: bool = False, new_onl
                 else:
                     passed.append(lst)
             earlier = [] if new_only else load_earlier(con, name, pre, keep_days, {l.id for l in passed})
+            for l in passed + earlier:
+                l.need_color = bool(flt.get("colorful_only"))
             if s.get("fetch_mileage", cfg.get("fetch_mileage", False)):
                 need_miles += passed + earlier
             per_search.append((s, passed, earlier, reasons))
@@ -1142,9 +1206,9 @@ def saved_results(con, cfg: dict, searches: list[dict]) -> list[Listing]:
         flt = merge_filters(cfg.get("filters", {}), s.get("filters", {}))
         loose = {**flt, "require_mileage": False, "require_size": False, "max_age_days": 10**6}
         for l in load_earlier(con, s["name"], loose, keep_days, set()):
-            row = con.execute("SELECT listed_at, description, mileage, first_seen FROM seen WHERE id=?",
+            row = con.execute("SELECT listed_at, description, mileage, first_seen, color FROM seen WHERE id=?",
                               (l.id,)).fetchone()
-            listed_at, desc, miles, first_seen = row if row else (None, "", None, None)
+            listed_at, desc, miles, first_seen, l.color = row if row else (None, "", None, None, None)
             if listed_at and listed_at != NO_DATE:
                 l.listed_days = (today - datetime.fromisoformat(listed_at).date()).days
             l.description = desc or ""
