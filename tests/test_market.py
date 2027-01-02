@@ -48,3 +48,36 @@ def test_unknown_trim_is_only_called_out_when_every_trim_agrees():
 ])
 def test_no_label_without_matching_prices(title, price, miles):
     assert label(title, price, miles) is None
+
+
+@pytest.mark.parametrize("title,price,miles,color,want", [
+    ("2016 BMW 366134094030765 M3", 49423, 46574, "orange", "Fair price"),
+    ("2017 BMW M3", 51999, 70000, "white", "Overpriced"),
+    ("2018 BMW M3", 44000, 70000, "orange", "Good deal"),
+    ("2021 BMW m3 base - 23k miles", 68072, 23000, None, "Fair price"),
+    ("2017 BMW M3", 43900, 75031, "blue", "Check history"),          # accident or damage on Carfax
+])
+def test_m3_old_and_new_shape_have_their_own_prices(title, price, miles, color, want):
+    assert label(title, price, miles, color) == want
+
+
+def test_blue_and_manual_m3s_are_worth_more():
+    def typical(**kw):
+        return judge(Listing("1", "u", title="2017 BMW M3", year=2017, price=48000, mileage=60000, **kw)).typical[0]
+    plain = typical()
+    assert typical(color="Blue") > plain + 2000
+    assert typical(transmission="manual") > plain + 1000
+
+
+@pytest.mark.parametrize("title", ["2018 BMW M3 CS", "2017 BMW M3 30 Jahre", "2011 BMW M3", "2025 BMW M3", "2018 Mazda M3"])
+def test_no_label_for_m3s_without_comparable_prices(title):
+    assert label(title, 45000, 60000) is None
+
+
+@pytest.mark.parametrize("text,want", [
+    ("Title: Rebuilt title, drives great", "Check history"), ("R/S title (minor damage)", "Check history"),
+    ("Clean title, no salvage title here", "Good deal"), ("Rebuilt engine, clean title", "Good deal"),
+])
+def test_rebuilt_title_in_the_post_is_a_warning(text, want):
+    assert judge(Listing("1", "u", title="2018 BMW M3", year=2018, price=40000, mileage=58000,
+                         description=text)).label == want

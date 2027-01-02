@@ -8,6 +8,8 @@ PRICES = json.loads((Path(__file__).resolve().parent / "market_prices.json").rea
 AS_OF = PRICES["as_of"]
 GOOD, HIGH, TOO_LOW = 0.90, 1.05, 0.75      # share of the typical price; auctions sell about 10% under asking
 
+BAD_TITLE = re.compile(r"(?<!no )(?<!not )\b(rebuilt|salvage|restored salvage|r/s) title|\btitle:? (rebuilt|salvage)\b", re.I)
+
 
 @dataclass
 class Judgement:
@@ -19,24 +21,27 @@ class Judgement:
 
 def judge(l) -> Judgement | None:
     title = l.title.lower()
-    car = next((c for c in PRICES["cars"] if re.search(c["match"], title)), None)
-    if not car or not l.price or l.mileage is None or str(l.year) not in car["years"] \
-            or re.search(car.get("skip", "$^"), title):
+    car = next((c for c in PRICES["cars"] if str(l.year) in c["years"] and re.search(c["match"], title)), None)
+    if not car or not l.price or l.mileage is None or re.search(car.get("skip", "$^"), title):
         return None
     trims = car["trims"]
     trim = next((t for t in trims if t in title), None)      # "premium plus" is listed before "premium"
     bases = [trims[trim]] if trim is not None else trims.values()
-    typical = [b + car["years"][str(l.year)] + car["per_mile"] * l.mileage for b in bases]
+    extra = car.get("manual", 0) if l.transmission == "manual" else 0
+    extra += sum(v for c, v in car.get("colors", {}).items() if c in (l.color or "").lower())
+    typical = [b + extra + car["years"][str(l.year)] + car["per_mile"] * l.mileage for b in bases]
     low, high = min(typical), max(typical)
     shown = (round(low, -2), round(high, -2))
     shown = (int(shown[0]), int(shown[1]))
     if _damaged(car, l):
         return Judgement("Check history", "check", shown, "Carfax shows accident or damage on a car with this year and miles")
+    if BAD_TITLE.search(f"{l.title}\n{l.description}"):
+        return Judgement("Check history", "check", shown, "The post mentions a rebuilt or salvage title")
     if l.price < low * TOO_LOW:
         return Judgement("Check history", "check", shown, "Far below the usual price")
     if l.price <= low * GOOD:
         return Judgement("Good deal", "good", shown)
-    if l.price > high * HIGH:
+    if l.price > high * car.get("high", HIGH):
         return Judgement("Overpriced", "high", shown)
     return Judgement("Fair price", "fair", shown)
 
