@@ -1,8 +1,8 @@
 /* Marketplace's neutrals. Blue is only for what you can act on or what is on. */
 :root{color-scheme:light dark;--page:#f0f2f5;--panel:#fff;--ink:#080809;--soft:#606266;--line:#dadde1;--fill:#e4e6eb;
-  --blue:#0866ff;--on-blue:#fff;--blue-ink:#0064d1;--blue-wash:#e7f0ff;--picked:#c9dfff;--picked-ink:#004a9f;--amber:#8a5300;--amber-wash:#fff4dd;--red:#c0142c;--red-wash:#fdecee}
+  --blue:#0866ff;--on-blue:#fff;--blue-ink:#0064d1;--blue-wash:#e7f0ff;--picked:#c9dfff;--picked-ink:#004a9f;--amber:#8a5300;--amber-wash:#fff4dd;--green:#1a6b2f;--green-wash:#e3f4e7;--red:#c0142c;--red-wash:#fdecee}
 @media (prefers-color-scheme:dark){:root{--page:#18191a;--panel:#242526;--ink:#e4e6eb;--soft:#b0b3b8;--line:#3e4042;--fill:#3a3b3c;
-  --blue:#0866ff;--blue-ink:#75b6ff;--blue-wash:#263951;--picked:#1d4a80;--picked-ink:#d6e8ff;--amber:#f5c563;--amber-wash:#3a3122;--red:#ff8b98;--red-wash:#402529}}
+  --blue:#0866ff;--blue-ink:#75b6ff;--blue-wash:#263951;--picked:#1d4a80;--picked-ink:#d6e8ff;--amber:#f5c563;--amber-wash:#3a3122;--green:#7fd695;--green-wash:#20382a;--red:#ff8b98;--red-wash:#402529}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
 a{color:var(--blue-ink)}h1,h2,p{margin:0}h1{font-size:24px;line-height:1.2}h2{font-size:17px;line-height:1.3}
@@ -70,6 +70,9 @@ pre.error{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--red);font-size
 .tag{position:absolute;left:8px;top:8px;background:var(--blue);color:var(--on-blue);font-size:13px;font-weight:600;padding:3px 8px;border-radius:4px}
 .price{font-size:17px;font-weight:700}.price s{font-size:14px;font-weight:400;color:var(--soft);margin-left:4px}
 .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.deal{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px;margin:3px 0 2px;background:var(--fill)}
+.deal.good{background:var(--green-wash);color:var(--green)}.deal.high{background:var(--red-wash);color:var(--red)}.deal.check{background:var(--amber-wash);color:var(--amber)}
+.prices-from{font-size:14px;margin-bottom:12px}
 .car:hover .name{text-decoration:underline}.meta{color:var(--soft);font-size:14px}
 .empty{background:var(--panel);border-radius:8px;padding:28px 18px;text-align:center;color:var(--soft)}.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}.empty .btn{margin-top:14px}
 

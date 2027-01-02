@@ -1,0 +1,49 @@
+"""Is a car's price good? Compares it with Carfax asking prices (market_prices.json, collected by hand)."""
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+PRICES = json.loads((Path(__file__).resolve().parent / "market_prices.json").read_text(encoding="utf-8"))
+AS_OF = PRICES["as_of"]
+GOOD, HIGH, TOO_LOW = 0.90, 1.05, 0.75      # share of the typical price; auctions sell about 10% under asking
+
+
+@dataclass
+class Judgement:
+    label: str
+    kind: str                   # css class: good / fair / high / check
+    typical: tuple[int, int]    # lowest and highest typical price (the same when the trim is known)
+    why: str = ""
+
+
+def judge(l) -> Judgement | None:
+    title = l.title.lower()
+    car = next((c for c in PRICES["cars"] if re.search(c["match"], title)), None)
+    if not car or not l.price or l.mileage is None or str(l.year) not in car["years"] \
+            or re.search(car.get("skip", "$^"), title):
+        return None
+    trims = car["trims"]
+    trim = next((t for t in trims if t in title), None)      # "premium plus" is listed before "premium"
+    bases = [trims[trim]] if trim is not None else trims.values()
+    typical = [b + car["years"][str(l.year)] + car["per_mile"] * l.mileage for b in bases]
+    low, high = min(typical), max(typical)
+    shown = (round(low, -2), round(high, -2))
+    shown = (int(shown[0]), int(shown[1]))
+    if _damaged(car, l):
+        return Judgement("Check history", "check", shown, "Carfax shows accident or damage on a car with this year and miles")
+    if l.price < low * TOO_LOW:
+        return Judgement("Check history", "check", shown, "Far below the usual price")
+    if l.price <= low * GOOD:
+        return Judgement("Good deal", "good", shown)
+    if l.price > high * HIGH:
+        return Judgement("Overpriced", "high", shown)
+    return Judgement("Fair price", "fair", shown)
+
+
+def _damaged(car: dict, l) -> bool:
+    """Same year, miles and (when both are known) color as a car with a reported accident or damage."""
+    color = (l.color or "").lower().replace("grey", "gray")
+    return any(l.year == year and abs(l.mileage - miles) <= 3
+               and (color in ("", "?") or paint == "unspecified" or paint in color)
+               for year, miles, paint in car["damaged"])

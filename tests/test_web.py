@@ -309,3 +309,15 @@ def test_color_switch_survives_an_edit(env):
     assert re.search(r'name="colorful_only"[^>]*checked', client.get(url).text)
     client.post(url, data={**form, "csrf": token(client, url)})
     assert not st.get_search(s.id).colorful_only
+
+
+def test_home_labels_prices_only_where_there_is_something_to_compare(env, monkeypatch):
+    _, _, client = env
+    cars = [f.Listing("1", "u", title="2023 Honda civic type r", price=47588, year=2023, mileage=16048),
+            f.Listing("2", "u", title="2020 Toyota camry", price=18000, year=2020, mileage=40000)]
+    monkeypatch.setattr(f, "saved_results", lambda con, cfg, searches: list(cars))
+    home = client.get("/").text
+    assert home.count('class="deal') == 1 and "Overpriced" in home and "Usually $44,400" in home
+    assert "January 2027" in home
+    cars.pop(0)
+    assert "January 2027" not in client.get("/").text

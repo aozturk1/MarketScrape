@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 import fbm_scraper
 from app.display import clock, limits, nice_name, when
+from app.market import AS_OF, judge
 from app.models import Search, parse_form
 from app.scheduler import next_run
 from app.store import AREA_NAMES, Store
@@ -46,7 +47,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         """Saved photo (doesn't expire) if the engine downloaded one, else Facebook's link."""
         return f"/thumbs/{l.id}.jpg" if (fbm_scraper.THUMB_DIR / f"{l.id}.jpg").exists() else l.image
     templates.env.globals.update(age_text=fbm_scraper.age_text, area_names=AREA_NAMES, thumb=thumb,
-                                 nice_name=nice_name, when=when, clock=clock, limits=limits,
+                                 nice_name=nice_name, when=when, clock=clock, limits=limits, judge=judge,
                                  css_version=int((HERE / "static" / "app.css").stat().st_mtime))
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
@@ -89,7 +90,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
                 "new": lambda l: (not l.is_new, l.listed_days if l.listed_days is not None else 10**6)}
         sort = sort if sort in keys else "new"
         items.sort(key=keys[sort])
-        return page(request, "home.html", items=items, groups=groups, group=group, sort=sort)
+        return page(request, "home.html", items=items, prices_from=AS_OF if any(map(judge, items)) else None, groups=groups, group=group, sort=sort)
 
     @app.get("/results")
     def results(request: Request):

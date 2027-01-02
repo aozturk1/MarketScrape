@@ -44,7 +44,7 @@ The app has no password. It only accepts this PC and your Tailscale devices, so 
 
 | Page | What it does |
 |---|---|
-| Home | Your listings by group, sorted by newest, price, miles or year |
+| Home | Your listings by group, sorted by newest, price, miles or year. GR Corolla, Type R and Type S cards say if the price is good, fair or too high (prices in `app/market_prices.json`) |
 | Searches | Add, edit or delete searches; switch searches or groups on and off; see each group's last run |
 | Settings | Run now, last and next run, schedule, alerts and areas |
 
