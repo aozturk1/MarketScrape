@@ -95,3 +95,14 @@ def test_notifications_off_sends_nothing(tmp_path):
     sent = []
     Runner(st, pipeline=lambda cfg, s: outcome(["9"]), notifier=lambda *a: sent.append(1)).run(["4-door"], "manual")
     assert sent == []
+
+
+def test_overpriced_cars_send_no_alert(tmp_path):
+    st, sent = store(tmp_path), []
+    cars = [listing("1"), listing("2")]
+    for l, price in zip(cars, (34000, 48000)):
+        l.year, l.price = 2024, price
+    r = Runner(st, pipeline=lambda cfg, s: f.RunOutcome(results=cars, new=cars, pages=40, pages_cut_short=0, seconds={}),
+               notifier=lambda cfg, new, page: sent.extend(l.id for l in new))
+    r.run(["4-door"], "manual")
+    assert sent == ["1"]

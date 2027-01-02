@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 import fbm_scraper
 
+from app.market import overpriced
 from app.store import Store
 
 
@@ -61,7 +62,7 @@ class Runner:
                 fbm_scraper.PROGRESS = self._on_progress
                 out = self.pipeline(cfg, cfg["search"])
                 limited = out.pages > 0 and out.pages_cut_short > out.pages / 2
-                fresh = [l for l in out.new if not self.store.was_notified(l.id)]
+                fresh = [l for l in out.new if not self.store.was_notified(l.id) and not overpriced(l)]
                 if fresh and cfg["notify"].get("enabled", False):
                     self.notifier(cfg, fresh, fbm_scraper.OUT_DIR / "latest.html")
                     self.store.mark_notified([l.id for l in fresh])

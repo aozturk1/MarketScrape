@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 import fbm_scraper
 from app.display import clock, limits, nice_name, when
-from app.market import AS_OF, judge
+from app.market import AS_OF, judge, overpriced
 from app.models import Search, parse_form
 from app.scheduler import next_run
 from app.store import AREA_NAMES, Store
@@ -84,13 +84,15 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
         group = group if group in groups else (store.settings()["default_groups"] or groups or [None])[0]
         cfg = store.engine_config([group] if group else None)
         items = fbm_scraper.saved_results(fbm_scraper.db(), cfg, cfg["search"])
+        found = len(items)
+        items = [l for l in items if not overpriced(l)]
         keys = {"price": lambda l: (l.price or 10**9),
                 "miles": lambda l: (l.mileage if l.mileage is not None else 10**9),
                 "year": lambda l: -(l.year or 0),
                 "new": lambda l: (not l.is_new, l.listed_days if l.listed_days is not None else 10**6)}
         sort = sort if sort in keys else "new"
         items.sort(key=keys[sort])
-        return page(request, "home.html", items=items, prices_from=AS_OF if any(map(judge, items)) else None, groups=groups, group=group, sort=sort)
+        return page(request, "home.html", items=items, hidden=found - len(items), prices_from=AS_OF if any(map(judge, items)) else None, groups=groups, group=group, sort=sort)
 
     @app.get("/results")
     def results(request: Request):

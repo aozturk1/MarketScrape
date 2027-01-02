@@ -46,6 +46,11 @@ def judge(l) -> Judgement | None:
     return Judgement("Fair price", "fair", shown)
 
 
+def overpriced(l) -> bool:
+    j = judge(l)
+    return j is not None and j.kind == "high"
+
+
 def _damaged(car: dict, l) -> bool:
     """Same year, miles and (when both are known) color as a car with a reported accident or damage."""
     color = (l.color or "").lower().replace("grey", "gray")

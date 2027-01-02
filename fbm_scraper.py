@@ -1206,9 +1206,10 @@ def saved_results(con, cfg: dict, searches: list[dict]) -> list[Listing]:
         flt = merge_filters(cfg.get("filters", {}), s.get("filters", {}))
         loose = {**flt, "require_mileage": False, "require_size": False, "max_age_days": 10**6}
         for l in load_earlier(con, s["name"], loose, keep_days, set()):
-            row = con.execute("SELECT listed_at, description, mileage, first_seen, color FROM seen WHERE id=?",
+            row = con.execute("SELECT listed_at, description, mileage, first_seen, color, transmission "
+                              "FROM seen WHERE id=?",
                               (l.id,)).fetchone()
-            listed_at, desc, miles, first_seen, l.color = row if row else (None, "", None, None, None)
+            listed_at, desc, miles, first_seen, l.color, l.transmission = row or (None, "", None, None, None, None)
             if listed_at and listed_at != NO_DATE:
                 l.listed_days = (today - datetime.fromisoformat(listed_at).date()).days
             l.description = desc or ""

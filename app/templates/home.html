@@ -6,6 +6,7 @@
     <a{% if sort == k %} class="on" aria-current="true"{% endif %} href="/?group={{ (group or '')|urlencode }}&sort={{ k }}">{{ label }}</a>{% endfor %}</nav>
 </div>
 {% if prices_from %}<p class="soft prices-from">Price labels compare with Carfax asking prices from {{ prices_from }}.</p>{% endif %}
+{% if hidden %}<p class="soft prices-from">{{ hidden }} overpriced car{{ '' if hidden == 1 else 's' }} hidden.</p>{% endif %}
 {% if items %}<div class="grid">{% for l in items %}{{ car(l) }}{% endfor %}</div>
 {% else %}<div class="empty"><b>No listings in this group yet</b>Start a run from Settings to look for matches.<br><a class="btn primary" href="/settings">Go to Settings</a></div>{% endif %}
 {% endblock %}

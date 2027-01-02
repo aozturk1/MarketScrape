@@ -70,11 +70,12 @@ def test_saved_results_reads_db_only():
     now = datetime.now()
     data = {"id": "21", "url": "u", "title": "2024 Toyota gr corolla", "price": 30000, "original_price": None,
             "year": 2024, "location": "Phoenix, AZ", "image": "", "search": "gr-corolla"}
-    con.execute("INSERT INTO seen (id, first_seen, last_seen, data, listed_at, mileage, description) VALUES (?,?,?,?,?,?,?)",
+    con.execute("INSERT INTO seen (id, first_seen, last_seen, data, listed_at, mileage, description, transmission) VALUES (?,?,?,?,?,?,?,?)",
                 ("21", now.isoformat(), now.isoformat(), json.dumps(data),
-                 (now - timedelta(days=2)).date().isoformat(), 12000, ""))
+                 (now - timedelta(days=2)).date().isoformat(), 12000, "", "manual"))
     res = f.saved_results(con, CFG, CFG["search"])
     assert [l.id for l in res] == ["21"] and res[0].mileage == 12000 and res[0].listed_days == 2
+    assert res[0].transmission == "manual"
 
 
 def test_report_calls_progress_hook_and_ignores_errors(monkeypatch):
