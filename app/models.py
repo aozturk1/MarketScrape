@@ -17,7 +17,7 @@ class Search:
     min_year: int | None = None
     max_year: int | None = None
     exclude: list[str] = field(default_factory=list)
-    colorful_only: bool = False          # skip black, white, gray and silver cars
+    skip_black: bool = False          # skip black cars
     sources: list[str] = field(default_factory=lambda: ["facebook"])
     enabled: bool = True
     id: int | None = None
@@ -56,8 +56,8 @@ def to_engine(s: Search) -> dict:
             flt[attr] = getattr(s, attr)
     if s.exclude:
         flt["exclude_any"] = list(s.exclude)
-    if s.colorful_only:
-        flt["colorful_only"] = True
+    if s.skip_black:
+        flt["skip_black"] = True
     d = {"name": s.name, "group": s.group, "query": s.phrasings[0], "fetch_mileage": True,
          "max_scrolls": 25, "url_params": url, "filters": flt}
     if len(s.phrasings) > 1:
@@ -72,7 +72,7 @@ def from_engine(d: dict) -> Search:
                   min_price=f.get("min_price", d.get("url_params", {}).get("minPrice")),
                   max_price=f.get("max_price"), max_mileage=f.get("max_mileage"),
                   min_year=f.get("min_year"), max_year=f.get("max_year"),
-                  exclude=list(f.get("exclude_any", [])), colorful_only=bool(f.get("colorful_only")))
+                  exclude=list(f.get("exclude_any", [])), skip_black=bool(f.get("skip_black")))
 
 
 def _words(text: str) -> list[str]:
@@ -96,5 +96,5 @@ def parse_form(form: dict) -> tuple[Search, list[str]]:
     sources = [sources] if isinstance(sources, str) else list(sources)
     s = Search(name=str(form.get("name", "")).strip(), group=str(form.get("group", "")).strip(), phrasings=phr,
                include=_words(str(form.get("include", ""))), exclude=_words(str(form.get("exclude", ""))),
-               colorful_only=form.get("colorful_only") == "on", sources=[x for x in sources if x], enabled=str(form.get("enabled", "on")) == "on", **nums)
+               skip_black=form.get("skip_black") == "on", sources=[x for x in sources if x], enabled=str(form.get("enabled", "on")) == "on", **nums)
     return s, errs + validate(s)

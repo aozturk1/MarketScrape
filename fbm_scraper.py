@@ -14,7 +14,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import base64
 import csv
 import html
 import json
@@ -94,8 +93,8 @@ class Listing:
     listed_days: int | None = None       # how long ago the seller posted it
     transmission: str | None = None      # "manual" / "automatic" from the post's vehicle details
     description: str = ""                # seller's description (exclude words are checked here too)
-    color: str | None = None             # exterior color from the post, or "gray" if its photo has no color
-    need_color: bool = False             # its search skips boring colors, so look the color up
+    color: str | None = None             # exterior color from the post
+    need_color: bool = False             # its search skips black cars, so look the color up
     flags: list[str] = field(default_factory=list)
 
 
@@ -209,9 +208,6 @@ def merge_filters(general: dict, own: dict) -> dict:
     return merged
 
 
-BORING = {"black", "white", "gray", "grey", "silver", "charcoal"}
-
-
 def check(lst: Listing, f: dict) -> str | None:
     """Return a rejection reason, or None if the listing passes."""
     title = lst.title.lower()
@@ -246,8 +242,8 @@ def check(lst: Listing, f: dict) -> str | None:
             if lst.mileage < f.get("min_mileage", 0):
                 return "too few miles"
 
-    if f.get("colorful_only") and lst.color and BORING & set(lst.color.split()):
-        return "boring color"
+    if f.get("skip_black") and lst.color and "black" in lst.color.split():
+        return "black car"
 
     if "max_age_days" in f and lst.listed_days is not None and lst.listed_days > f["max_age_days"]:
         return "post too old"
@@ -551,37 +547,6 @@ def parse_color(body: str) -> str | None:
     return m.group(1).replace("_", " ").strip().lower() if m else None
 
 
-# From real photos: sky reflections give most black and white cars up to 0.31; bright red and blue start at 0.37.
-PHOTO_COLORFUL = 0.35
-# share of clearly colored pixels in the middle of the photo, where the car is (skips most sky and ground)
-PHOTO_COLOR_JS = """async src => {
-  const img = new Image(); img.src = src; await img.decode();
-  const c = document.createElement("canvas"); c.width = c.height = 100;
-  const x = c.getContext("2d"); x.drawImage(img, 0, 0, 100, 100);
-  const d = x.getImageData(20, 40, 60, 40).data; let n = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const hi = Math.max(d[i], d[i+1], d[i+2]), lo = Math.min(d[i], d[i+1], d[i+2]);
-    if (hi >= 70 && (hi - lo) / hi >= 0.5) n++;
-  }
-  return n / (d.length / 4);
-}"""
-
-
-def colors_from_photos(ctx, listings: list[Listing]):
-    """For posts with no color: a first photo with little color in it is a black, white, gray or
-    silver car ("gray"). Any other photo leaves it unknown, so the car is kept."""
-    save_thumbs(ctx, listings)
-    page = ctx.new_page()
-    for l in listings:
-        try:
-            data = base64.b64encode((THUMB_DIR / f"{l.id}.jpg").read_bytes()).decode()
-            if page.evaluate(PHOTO_COLOR_JS, "data:image/jpeg;base64," + data) < PHOTO_COLORFUL:
-                l.color = "gray"
-        except Exception:
-            pass                             # no photo, or it couldn't be read
-    page.close()
-
-
 def read_details(page) -> tuple[int | None, int | None, str | None, str, str | None]:
     """(mileage, days since listed, transmission, seller's description, color) from a listing
     page that is already loading."""
@@ -675,9 +640,6 @@ def fill_details(ctx, con, listings: list[Listing], tabs: int = 4):
     print()
     for page in pages:
         page.close()
-    blank = [l for l in todo if l.need_color and not l.color]
-    if blank:
-        colors_from_photos(ctx, blank)
     for l in todo:
         if l.color or l.need_color:          # "?" = looked, couldn't tell
             con.execute("UPDATE seen SET color=? WHERE id=?", (l.color or "?", l.id))
@@ -1147,7 +1109,7 @@ def run_pipeline(cfg: dict, searches: list[dict], *, show: bool = False, new_onl
                     passed.append(lst)
             earlier = [] if new_only else load_earlier(con, name, pre, keep_days, {l.id for l in passed})
             for l in passed + earlier:
-                l.need_color = bool(flt.get("colorful_only"))
+                l.need_color = bool(flt.get("skip_black"))
             if s.get("fetch_mileage", cfg.get("fetch_mileage", False)):
                 need_miles += passed + earlier
             per_search.append((s, passed, earlier, reasons))

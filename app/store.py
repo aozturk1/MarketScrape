@@ -29,7 +29,7 @@ DEFAULTS = {
 }
 ENGINE_KEYS = ("max_scrolls", "keep_days", "new_days", "max_tabs", "batch_pause", "passes", "pass_gap")
 SEARCH_FIELDS = ("phrasings", "include", "min_price", "max_price", "max_mileage", "min_year", "max_year",
-                 "exclude", "colorful_only", "sources")
+                 "exclude", "skip_black", "sources")
 
 
 class Store:

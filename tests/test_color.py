@@ -1,7 +1,5 @@
-"""Skipping black, white, gray and silver cars: the post's own color first, then the first photo."""
-import struct
+"""Skipping black cars, by the color on the post."""
 import sys
-import zlib
 from pathlib import Path
 
 import pytest
@@ -24,21 +22,13 @@ def test_color_on_the_post(body, color):
 
 
 @pytest.mark.parametrize("color,why", [
-    ("black", "boring color"), ("white", "boring color"), ("grey", "boring color"), ("gray", "boring color"),
-    ("silver", "boring color"), ("off white", "boring color"), ("charcoal", "boring color"),
+    ("black", "black car"), ("white", None), ("grey", None), ("gray", None),
+    ("silver", None), ("off white", None), ("charcoal", None),
     ("blue", None), ("red", None), ("orange", None), (None, None)])       # unknown color: keep it
-def test_boring_colors_are_dropped_only_when_asked(color, why):
+def test_only_black_is_dropped_and_only_when_asked(color, why):
     lst = f.Listing(id="1", url="", title="2018 BMW M3", price=30000, color=color)
-    assert f.check(lst, {"colorful_only": True}) == why
+    assert f.check(lst, {"skip_black": True}) == why
     assert f.check(lst, {}) is None
-
-
-def png(rgb) -> bytes:
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = (b"\0" + bytes(rgb) * 20) * 20
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 20, 20, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 class FakePost:
@@ -68,31 +58,14 @@ def con(tmp_path, monkeypatch):
     return f.db()
 
 
-def test_a_photo_decides_when_the_post_has_no_color(con):
-    sync_api = pytest.importorskip("playwright.sync_api")
-    f.THUMB_DIR.mkdir()
-    photos = {"white": (240, 240, 242), "gray": (110, 112, 115), "black": (20, 20, 22),
-              "blue": (30, 110, 230), "red": (200, 20, 30)}
-    for name, rgb in photos.items():
-        (f.THUMB_DIR / f"{name}.jpg").write_bytes(png(rgb))
-    cars = [f.Listing(id=n, url="", mileage=5000, image="x", need_color=True) for n in photos]
-    cars.append(f.Listing(id="no-photo", url="", mileage=5000, need_color=True))
-    with sync_api.sync_playwright() as p:
-        browser = p.chromium.launch()
-        real = browser.new_context()
-
-        class Ctx:
-            made = 0
-
-            def new_page(self):
-                Ctx.made += 1
-                return FakePost("Listed 2 days ago in Mesa, AZ\n") if Ctx.made <= 4 else real.new_page()
-        f.fill_details(Ctx(), con, cars)
-        browser.close()
-    for c in cars:
-        c.price = 1
-    dropped = {c.id for c in cars if f.check(c, {"colorful_only": True}) == "boring color"}
-    assert dropped == {"white", "gray", "black"}
+def test_a_post_with_no_color_is_kept(con):
+    class Ctx:
+        def new_page(self):
+            return FakePost("Listed 2 days ago in Mesa, AZ\n")
+    car = f.Listing(id="1", url="", price=1, mileage=5000, need_color=True)
+    f.fill_details(Ctx(), con, [car])
+    assert f.check(car, {"skip_black": True}) is None
+    assert con.execute("SELECT color FROM seen").fetchone() == ("?",)     # not opened again next time
 
 
 def test_color_is_read_once_and_keeps_what_was_saved(con):
@@ -119,10 +92,10 @@ def test_color_is_read_once_and_keeps_what_was_saved(con):
 
 def test_search_keeps_the_color_choice():
     form = {"name": "m3", "group": "4-door", "phrasings": "bmw m3", "include": "m3"}
-    on, errs = parse_form({**form, "colorful_only": "on"})
+    on, errs = parse_form({**form, "skip_black": "on"})
     off, _ = parse_form(form)
-    assert not errs and on.colorful_only and not off.colorful_only
-    assert to_engine(on)["filters"]["colorful_only"] is True and "colorful_only" not in to_engine(off)["filters"]
-    assert from_engine(to_engine(on)).colorful_only
-    assert limits(Search(name="x", group="g", phrasings=["x"], include=["x"], colorful_only=True)) \
-        == "Any price, any miles, no black, white, gray or silver"
+    assert not errs and on.skip_black and not off.skip_black
+    assert to_engine(on)["filters"]["skip_black"] is True and "skip_black" not in to_engine(off)["filters"]
+    assert from_engine(to_engine(on)).skip_black
+    assert limits(Search(name="x", group="g", phrasings=["x"], include=["x"], skip_black=True)) \
+        == "Any price, any miles, no black cars"

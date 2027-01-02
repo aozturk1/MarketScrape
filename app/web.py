@@ -123,7 +123,7 @@ def create_app(store: Store, runner, allow_any_client: bool = False) -> FastAPI:
     async def save(request: Request, sid: int | None):
         form = await request.form()
         data = {k: form.get(k, "") for k in ("name", "group", "phrasings", "include", "exclude", "min_price",
-                                              "max_price", "max_mileage", "min_year", "max_year", "colorful_only")}
+                                              "max_price", "max_mileage", "min_year", "max_year", "skip_black")}
         data["sources"] = form.getlist("sources") or ["facebook"]
         s, errors = parse_form(data)
         s.id = sid

@@ -304,11 +304,11 @@ def test_color_switch_survives_an_edit(env):
     s = st.searches()[0]
     url = f"/searches/{s.id}"
     form = {"name": s.name, "group": s.group, "phrasings": "\n".join(s.phrasings), "include": ", ".join(s.include)}
-    client.post(url, data={**form, "csrf": token(client, url), "colorful_only": "on"})
-    assert st.get_search(s.id).colorful_only
-    assert re.search(r'name="colorful_only"[^>]*checked', client.get(url).text)
+    client.post(url, data={**form, "csrf": token(client, url), "skip_black": "on"})
+    assert st.get_search(s.id).skip_black
+    assert re.search(r'name="skip_black"[^>]*checked', client.get(url).text)
     client.post(url, data={**form, "csrf": token(client, url)})
-    assert not st.get_search(s.id).colorful_only
+    assert not st.get_search(s.id).skip_black
 
 
 def test_home_labels_prices_only_where_there_is_something_to_compare(env, monkeypatch):
